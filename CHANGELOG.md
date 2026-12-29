@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- Day, Week, Month and Lists are icons in the toolbar. Agenda is still text.
+- The pictures you filter people with are larger, also above the columns in Week.
+- The number of days in Day is chosen under *Show and hide*. Before, the choice covered the last people in the row on a phone.
+- Times with AM and PM are no longer cut off beside the timeline.
+- All-day events are no longer squeezed together on small screens.
+
 ## 1.1.0
 
 - Tablets: up to seven days in Day, as many as there is room for.

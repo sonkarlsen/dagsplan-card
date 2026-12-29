@@ -35,6 +35,8 @@ export const styles = css`
   .tabs { display: flex; align-items: center; gap: 2px; padding: 4px 8px 0; flex: none; }
   .tabs button { flex: 1 1 auto; text-align: center; height: 40px; padding: 0 6px; border-radius: 20px; font-size: 15px; font-weight: 500; color: var(--mute); white-space: nowrap; }
   .tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink); }
+  .tabs .i { width: 24px; height: 24px; display: inline-block; vertical-align: middle; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .tabs .sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; flex: none; }
   .tabs .n { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; font-size: 11px; line-height: 18px; background: var(--act); color: var(--on-act); text-align: center; vertical-align: 1px; }
   .tools { display: flex; align-items: center; padding: 6px 6px 0 16px; flex: none; }
@@ -48,17 +50,17 @@ export const styles = css`
   .top { display: contents; } .wide .top { display: flex; align-items: center; padding: 6px 8px 0 16px; flex: none; }
   .wide .tools { display: contents; } .wide .tools h2 { flex: none; min-width: 140px; } .wide .tools button { order: 3; }
   .wide .tabs { order: 2; flex: 1; justify-content: center; padding: 0 8px; } .wide .tabs button { flex: none; padding: 0 16px; }
-  .under { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 2px 10px 0; flex: none; }
-  .days { display: flex; flex: none; border-radius: 19px; background: var(--soft); padding: 2px; }
-  .days button { min-width: 36px; height: 36px; text-align: center; border-radius: 17px; font-size: var(--m); font-weight: 500; color: var(--mute); position: relative; }
-  .days button::after { content: ""; position: absolute; inset: -4px 0; }
-  .days button[aria-checked="true"] { padding: 0 11px; background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .16); }
+  .under { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 10px 0; flex: none; }
+  .days { display: flex; border-radius: 14px; background: var(--soft); padding: 3px; margin-bottom: 8px; }
+  .days button { flex: 1; height: 42px; text-align: center; border-radius: 11px; font-size: 16px; font-weight: 500; color: var(--mute); }
+  .days button[aria-checked="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .16); }
   .faces { display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; } .faces::-webkit-scrollbar { display: none; }
-  .faces button { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 3px; flex: none; }
-  .faces button[aria-checked="true"] { background: color-mix(in srgb, var(--ink) 9%, transparent); border-radius: 20px; height: 38px; padding: 0 12px 0 4px; margin: 0 3px; }
-  .face { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; overflow: hidden; font-size: 13px; font-weight: 700; background: color-mix(in srgb, var(--c) 30%, var(--bg)); color: color-mix(in srgb, var(--c) 30%, var(--ink)); box-shadow: inset 0 0 0 2px var(--c); --mdc-icon-size: 18px; }
-  .face img { width: 100%; height: 100%; object-fit: cover; } .face.all { background: var(--soft); box-shadow: none; color: var(--ink); } .face .i { width: 18px; height: 18px; }
-  .face.sm { width: 24px; height: 24px; font-size: 11px; --mdc-icon-size: 15px; } .who { font-size: var(--m); font-weight: 500; max-width: 120px; }
+  .faces button { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 4px; flex: none; }
+  .faces button[aria-checked="true"] { background: color-mix(in srgb, var(--ink) 9%, transparent); border-radius: 24px; padding: 0 14px 0 4px; margin: 0 4px 0 0; }
+  .face { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; overflow: hidden; font-size: 13px; font-weight: 700; background: color-mix(in srgb, var(--c) 30%, var(--bg)); color: color-mix(in srgb, var(--c) 30%, var(--ink)); box-shadow: inset 0 0 0 2px var(--c); --mdc-icon-size: 24px; }
+  .face img { width: 100%; height: 100%; object-fit: cover; } .face.all { background: var(--soft); box-shadow: none; color: var(--ink); } .face .i { width: 24px; height: 24px; }
+  .face.sm { width: 24px; height: 24px; font-size: 11px; --mdc-icon-size: 15px; } .face.sm .i { width: 15px; height: 15px; }
+  .face.md { width: 32px; height: 32px; --mdc-icon-size: 20px; } .face.md .i { width: 20px; height: 20px; } .who { font-size: var(--m); font-weight: 500; max-width: 120px; }
 
   /* Bla sidelengs */
   dagsplan-pager { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -213,7 +215,7 @@ export const styles = css`
   .mb.past { opacity: .5; }
 
   /* Dag */
-  .allday { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 8px 52px; border-bottom: 1px solid var(--line); max-height: 40%; overflow-y: auto; }
+  .allday { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 8px 52px; border-bottom: 1px solid var(--line); max-height: 40%; overflow-y: auto; } .allday > * { flex: none; }
   .dn .lt { cursor: default; font-weight: 400; color: var(--mute); flex-wrap: wrap; gap: 0 8px; min-height: 40px; } .dn b { font-size: 18px; font-weight: 600; color: var(--ink); } .dn .today, .dn .today b { color: var(--act); } .dn .wx { margin: 0; }
   .allday.flere { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; padding: 5px 12px 5px 52px; }
   .ab { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 30px; padding: 5px 7px; font-size: var(--s); line-height: 1.25; border-radius: 6px; background: color-mix(in srgb, var(--c) 9%, transparent); box-shadow: inset 0 0 0 1.5px var(--c); }

@@ -14,6 +14,8 @@ import { styles } from "./styles.js";
 import { sheetMixin } from "./sheets.js";
 
 const WEEKS_BACK = 52, WEEKS = 157, MONTHS_BACK = 24, MONTHS = 61;
+// Agenda står som tekst. De andre er samme kalenderikon med én dag, én uke og hele måneden.
+const TAB_ICONS = { day: I.mdiCalendarTodayOutline, week: I.mdiCalendarWeekOutline, month: I.mdiCalendarMonthOutline, lists: I.mdiFormatListChecks };
 const HIDDEN_KEY = "dagsplan-card:hidden", DAYS_KEY = "dagsplan-card:days";
 const WX = {
   "clear-night": "weather-night", cloudy: "weather-cloudy", exceptional: "alert-circle-outline", fog: "weather-fog", hail: "weather-hail",
@@ -438,7 +440,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
       const timed = this._dayItems(this._sel).filter((e) => !L.isBanner(e) && e.start >= this._sel);
       const isToday = +this._sel === +this._today;
       const hour = isToday ? this._now.getHours() - 1.5 : Math.min(this._config.day_start_hour, timed[0] ? timed[0].start.getHours() - 0.3 : 24);
-      day.scrollTop = Math.max(0, hour * 54);
+      day.scrollTop = Math.max(0, hour * 54 - 9); // litt over, så klokkeslettet øverst ikke kuttes
     }
   }
 
@@ -470,7 +472,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     const open = this._openCount();
     return html`<div class="tabs" role="tablist">${v.map((x) => html`
       ${x === "lists" && v.length > 1 ? html`<span class="sep"></span>` : ""}
-      <button role="tab" aria-selected=${x === this._view} @click=${() => this._setView(x)}>${this._t(`view_${x}`)}${x === "lists" && open ? html`<span class="n">${open}</span>` : ""}</button>`)}</div>`;
+      <button role="tab" aria-selected=${x === this._view} title=${TAB_ICONS[x] ? this._t(`view_${x}`) : nothing} @click=${() => this._setView(x)}>${TAB_ICONS[x] ? html`${svg(TAB_ICONS[x])}<span class="vh">${this._t(`view_${x}`)}</span>` : this._t(`view_${x}`)}${x === "lists" && open ? html`<span class="n">${open}</span>` : ""}</button>`)}</div>`;
   }
   _openCount() { return this._shownLists().reduce((n, l) => n + this._itemsFor(l.entity, this._listLane()).filter((i) => i.status === "needs_action").length, 0); }
   /** Ved siden av kalenderen gjelder listene den samme personen som kalenderen. */
@@ -505,11 +507,10 @@ export class DagsplanCard extends sheetMixin(LitElement) {
       ${canAdd ? html`<button class="plus" aria-label=${t(v === "lists" ? "new_todo" : "new_event")} @click=${this._addAny}><i>${svg(I.mdiPlus)}</i></button>` : ""}
     </div>`;
   }
-  /** Raden under fanene: hvem du ser på, og hvor mange dager Dag viser. Står lanene i kolonner, er kolonnene selv valget. */
+  /** Raden under fanene: hvem du ser på. Står lanene i kolonner, er kolonnene selv valget. */
   _under() {
-    const day = this._view === "day", faces = this._sideBySide(this._view) ? "" : this._faces();
-    if (!faces && !day) return "";
-    return html`<div class="under">${faces || html`<span class="grow"></span>`}${day ? html`<div class="days" role="radiogroup" aria-label=${this._t("days_label")}>${Array.from({ length: this._maxDays }, (_, i) => i + 1).map((n) => html`<button role="radio" aria-checked=${n === this._days} aria-label=${this._nDays(n)} @click=${() => this._setDays(n)}>${n === this._days ? this._nDays(n) : n}</button>`)}</div>` : ""}</div>`;
+    const faces = this._sideBySide(this._view) ? "" : this._faces();
+    return faces ? html`<div class="under">${faces}</div>` : "";
   }
   _nDays(n) { return n === 1 ? this._t("n_days1") : this._t("n_days", { n }); }
   _setDays(n) {
@@ -632,8 +633,8 @@ export class DagsplanCard extends sheetMixin(LitElement) {
   }
   /** Navnene over kolonnene. Får ikke alle plass ved siden av ansiktet, settes de under. */
   _laneHead(lanes, col, day) {
-    const tight = this._w && lanes.some((l) => this._wide(l.name, this._font?.m || 14, 500) > col - 40);
-    return html`<div class="lh ${day ? "dg" : ""} ${tight ? "stack" : ""}" style="--n:${lanes.length}"><span></span>${lanes.map((l) => html`<button class="lt" ?disabled=${l.auto} @click=${() => this._pickLane(l.id)}>${this._face(l, "sm")}<span class="cut">${l.name}</span></button>`)}</div>`;
+    const tight = this._w && lanes.some((l) => this._wide(l.name, this._font?.m || 14, 500) > col - 48);
+    return html`<div class="lh ${day ? "dg" : ""} ${tight ? "stack" : ""}" style="--n:${lanes.length}"><span></span>${lanes.map((l) => html`<button class="lt" ?disabled=${l.auto} @click=${() => this._pickLane(l.id)}>${this._face(l, "md")}<span class="cut">${l.name}</span></button>`)}</div>`;
   }
   _laneWeek(lanes) {
     const col = (this._w - 48) / lanes.length;
@@ -692,7 +693,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
       ${many > 1 ? this._allDays(days, now) : this._allDay(d)}
       <div class="scroll timeline" @touchstart=${this._swStart} @touchend=${this._swEnd}>${repeat([id], (x) => x, () => html`
         <div class="hours ${n > 1 ? "smal" : ""} ${id ? `inn-${this._dayAnim.dir}` : ""}" @click=${(e) => this._slot(e, lanes ? [d] : days)}>
-          ${Array.from({ length: 25 }, (_, h) => html`<div class="hr" style="--t:${h}"><span>${this._f.time(new Date(2020, 0, 1, h % 24))}</span></div>`)}
+          ${Array.from({ length: 25 }, (_, h) => html`<div class="hr" style="--t:${h}"><span>${this._f.hour(new Date(2020, 0, 1, h % 24))}</span></div>`)}
           ${cols.slice(1).map((_, i) => html`<div class="lsep" style="left:${((i + 1) / n) * 100}%"></div>`)}
           ${cols.flatMap(({ day, items }, i) => items.map((x) => this._block(x, day, (i + x.col / x.cols) / n, 1 / (n * x.cols), hours, n > 1)))}
           ${now >= 0 ? html`<div class="nowline" style="--a:${mins};${many > 1 ? `left:calc(${(now / n) * 100}% - 2px);right:${(1 - (now + 1) / n) * 100}%` : ""}"></div>` : ""}
