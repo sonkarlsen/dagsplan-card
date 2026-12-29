@@ -47,12 +47,12 @@ function ending(text, room, width) {
 
 /**
  * Deler teksten i høyst `max` linjer som får plass i `room` piksler.
- * `width` måler en tekst. Svaret er linjene, og om noe ble kuttet.
+ * `width` måler en tekst. Svaret er linjene, om noe ble kuttet, og om et ord måtte deles på et tilfeldig sted (`hard`).
  */
 export function fit(text, room, max, width) {
   const words = (text || "").trim().split(/\s+/).filter(Boolean), lines = [];
   if (!words.length) return { lines: [""], cut: false };
-  let cur = "", i = 0;
+  let cur = "", i = 0, hard = false;
   const starts = []; // resten av teksten fra hver linje, så siste linje kan kuttes pent
   const push = (l) => { lines.push(l); cur = ""; };
   let rest = words.slice();
@@ -66,15 +66,24 @@ export function fit(text, room, max, width) {
       // For langt for en egen linje: bruk plassen som er igjen på denne, ellers begynn på en ny.
       const left = cur ? room - width(`${cur} `) : room, parts = split(w, left, width, cur ? 4 : 3);
       if (parts) { rest[0] = parts[1]; push(cur ? `${cur} ${parts[0]}` : parts[0]); mark(); continue; }
-      if (!cur) { const k = Math.max(1, chop(w, room, width)); rest[0] = w.slice(k); if (!rest[0]) rest.shift(); push(w.slice(0, k)); mark(); continue; }
+      if (!cur) {
+        let k = Math.max(1, chop(w, room, width));
+        if (k > 4 && k < w.length && w.length - k < 3) k = w.length - 3; // ikke én bokstav alene til slutt
+        hard = true;
+        // Bindestrek når det er et vanlig ord, så ingen tror at det er to.
+        if (k > 3 && k < w.length && /^\p{L}+$/u.test(w)) {
+          while (k > 3 && width(`${w.slice(0, k)}-`) > room) k--;
+          if (width(`${w.slice(0, k)}-`) <= room) { rest[0] = w.slice(k); push(`${w.slice(0, k)}-`); mark(); continue; }
+        } rest[0] = w.slice(k); if (!rest[0]) rest.shift(); push(w.slice(0, k)); mark(); continue;
+      }
     }
     push(cur); mark();
   }
   if (cur) lines.push(cur);
-  if (lines.length <= max) return { lines, cut: false };
+  if (lines.length <= max) return { lines, cut: false, hard };
   const out = lines.slice(0, max - 1);
   // Linjen før kan være delt midt i et ord. Da hører resten av ordet til den siste.
-  return { lines: [...out, ending(starts[max - 1], room, width)], cut: true };
+  return { lines: [...out, ending(starts[max - 1], room, width)], cut: true, hard };
 }
 
 /** Måler tekst slik den tegnes. Husker svarene, siden de samme ordene går igjen. */

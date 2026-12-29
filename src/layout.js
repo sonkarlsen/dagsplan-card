@@ -11,17 +11,19 @@ export const isBanner = (e) => e.allDay || e.end - e.start >= 864e5;
 export function collect(sources, { merge }) {
   const out = [];
   const seen = new Map();
+  // Hver kalender har sin egen kopi. Alle må endres når hendelsen endres.
+  const copy = (e, cal) => ({ entity: cal.entity, uid: e.uid, recurrence_id: e.recurrence_id });
   for (const { cal, events } of sources) {
     for (const e of events) {
       const id = merge ? `${e.summary.toLowerCase()}|${+e.start}|${+e.end}` : null;
       const twin = id && seen.get(id);
       if (twin) {
-        if (!twin.cals.includes(cal)) twin.cals.push(cal);
+        if (!twin.cals.includes(cal)) twin.cals.push(cal), twin.copies.push(copy(e, cal));
         if (!twin.location) twin.location = e.location;
         if (!twin.description) twin.description = e.description;
         continue;
       }
-      const ev = { ...e, cals: [cal] };
+      const ev = { ...e, cals: [cal], copies: [copy(e, cal)] };
       if (id) seen.set(id, ev);
       out.push(ev);
     }

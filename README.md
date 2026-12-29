@@ -1,20 +1,22 @@
 # Dagsplan
 
-A Home Assistant card for calendars and to-do lists, made for phones. It fills its own page, follows your theme and has a visual editor for everything.
+A Home Assistant card for calendars and to-do lists, made for phones and at home on tablets. It fills its own page, follows your theme and has a visual editor for everything.
 
 ![Agenda, three days, week and month in a light theme](docs/light.png)
 ![Agenda, three days, week and lists in a dark theme](docs/dark.png)
+![A tablet in landscape: seven days and week, with the lists beside the calendar](docs/tablet.png)
 
 *The events, tasks and faces in the images are invented. The theme is [Nordslate](https://github.com/sonkarlsen/Nordslate).*
 
 ## Features
 
 - **Agenda, Day, Week, Month and Lists** as tabs. Hide the ones you don't use.
-- **One, two or three days** in Day. You choose in the card itself, and the choice is remembered on that device.
+- **One to three days** in Day on a phone, and up to seven on a tablet. You choose in the card itself, and the choice is remembered on that device.
+- **Lists beside the calendar** on a tablet in landscape, whichever calendar tab is open. They follow the person you have chosen.
 - **Lanes** group calendars and lists for a person, or under a name you choose. Week shows the lanes side by side.
 - **Follows the logged-in user.** Agenda opens on the person who is logged in. You choose which other tabs should do the same.
 - **Tasks for a person.** Give a whole list to a lane, or a single task to one or more people.
-- **Add, change and delete** events and tasks from the card, including repeating events, where the calendar or list allows it.
+- **Add, change and delete** events and tasks from the card, including repeating events, where the calendar or list allows it. See [Changing events](#changing-events).
 - **Search, weather, overdue tasks** and suggestions for things you have had on the list before.
 - **Works under a navbar.** The card runs down behind a bar such as [Navbar Card](https://github.com/joseluis9595/lovelace-navbar-card), and the content stops above it.
 - Norwegian and English.
@@ -46,6 +48,12 @@ If you use a navbar, put both cards in a **Vertical stack** in the panel view, o
 A lane is linked to a person in Home Assistant, or has a name of its own. The person gives the lane its name and picture, and lets the card recognise who is logged in. For that, the person must be linked to a user under **Settings > People**. An icon you choose replaces the picture.
 
 A calendar can be in several lanes. Calendars and lists outside every lane are shown to everyone, and gathered under *Other* in Week. Turn on **Always show** for a lane such as *Family*, so it is included when only one person is shown.
+
+### Changing events
+
+The card can change and delete an event when the calendar's integration in Home Assistant supports it. Local Calendar does. In Home Assistant 2026.12, CalDAV (which is used for iCloud) can only add events. The card then says so on the event, and the buttons appear by themselves if the integration gets support.
+
+An event shown once, but found in several calendars, is changed and deleted in all of those calendars. The card names them before it deletes.
 
 ### Tasks for a person
 
@@ -108,6 +116,7 @@ Everything can be set in the visual editor.
 | `merge_duplicates` | `true` | Merge identical events from several calendars |
 | `show_end_time`, `show_location`, `show_countdown`, `show_progress` | `true` | Details on events |
 | `show_calendar_name` | `false` | |
+| `lists_beside` | `true` | Show the lists beside the calendar when the card is at least 800 pixels wide and the screen is in landscape |
 | `todo_sort` | `none` | `none`, `alpha` or `due` |
 | `show_completed`, `show_suggestions` | `true` | |
 | `allow_edit` | `true` | Allow adding and changing from the card |

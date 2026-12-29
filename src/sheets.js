@@ -31,6 +31,22 @@ export const sheetMixin = (Base) => class extends Base {
     this._err = "";
     this._sheet = { type: "edit" };
   }
+  /** Kopiene av hendelsen som kan endres (4) eller slettes (2) fra Home Assistant. */
+  _copies(e, bit) { return e.copies.filter((c) => c.uid && (e.cals.find((x) => x.entity === c.entity)?.features || 0) & bit); }
+  _names(cals) { return new Intl.ListFormat(this._f.lang, { type: "conjunction" }).format(cals.map((c) => c.name)); }
+  /** Kjører det samme på alle kopiene, og henter kalenderne på nytt også når noe går galt underveis. */
+  async _onCopies(list, msg, range) {
+    try {
+      for (const c of list) await this._hass.callWS({ ...msg, entity_id: c.entity, uid: c.uid, ...(range === undefined || !c.recurrence_id ? {} : { recurrence_id: c.recurrence_id, recurrence_range: range }) });
+    } finally { for (const c of list) this._store.refresh(c.entity); }
+  }
+  /** Hvorfor noe ikke kan endres. Kalendere som bare kan legge til, som CalDAV og iCloud, er vanlige. */
+  _limits(e) {
+    if (!this._config.allow_edit) return "";
+    const can = new Set([...this._copies(e, 4), ...this._copies(e, 2)].map((c) => c.entity)), no = e.cals.filter((c) => !can.has(c.entity));
+    if (!no.length) return "";
+    return html`<p class="mute why">${this._t(no.length < e.cals.length ? "limit_some" : no.every((c) => c.features & 1) ? "limit_add" : "limit_read", { l: this._names(no) })}</p>`;
+  }
   _editEvent(e) {
     const rule = e.rrule?.replace(/^RRULE:/, "") || "";
     this._draft = {
@@ -85,17 +101,13 @@ export const sheetMixin = (Base) => class extends Base {
     const rule = dr.repeat === "custom" ? dr.rrule : RULES[dr.repeat];
     if (rule && range !== "") ev.rrule = rule;
     return this._run(async () => {
-      if (o) await this._hass.callWS({ type: "calendar/event/update", entity_id: o.entity, uid: o.uid, ...(range === undefined ? {} : { recurrence_id: o.recurrence_id, recurrence_range: range }), event: ev });
-      else { await this._hass.callWS({ type: "calendar/event/create", entity_id: dr.entity, event: ev }); this._remember("cal", dr.entity); }
-      this._store.refresh(dr.entity);
+      if (o) await this._onCopies(this._copies(o, 4), { type: "calendar/event/update", event: ev }, range);
+      else { await this._hass.callWS({ type: "calendar/event/create", entity_id: dr.entity, event: ev }); this._remember("cal", dr.entity); this._store.refresh(dr.entity); }
       if (this._view !== "month" && !o) this._go(D.startOfDay(s));
     });
   }
   _deleteEvent(e, range) {
-    return this._run(async () => {
-      await this._hass.callWS({ type: "calendar/event/delete", entity_id: e.entity, uid: e.uid, ...(range === undefined ? {} : { recurrence_id: e.recurrence_id, recurrence_range: range }) });
-      this._store.refresh(e.entity);
-    });
+    return this._run(() => this._onCopies(this._copies(e, 2), { type: "calendar/event/delete" }, range));
   }
   _saveTodo() {
     const dr = this._draft, l = this.model.lists.find((x) => x.entity === dr.entity), f = l.features, data = {}, old = dr.orig?.raw;
@@ -127,7 +139,7 @@ export const sheetMixin = (Base) => class extends Base {
   _sheet_event({ e }) {
     const t = this._t, f = this._f, n = L.spanDays(e), last = L.lastDay(e), cal = e.cals[0], links = e.description.split(/(https?:\/\/[^\s<>"]+)/);
     const when = e.allDay ? (n > 1 ? `${f.full(e.start)} – ${f.full(last).toLowerCase()}` : f.full(e.start)) : n > 1 ? `${f.full(e.start)} ${f.time(e.start)} – ${f.full(e.end).toLowerCase()} ${f.time(e.end)}` : f.full(e.start);
-    const edit = this._config.allow_edit && e.uid, canEdit = edit && cal.features & 4, canDel = edit && cal.features & 2;
+    const edit = this._config.allow_edit, canEdit = edit && this._copies(e, 4).length > 0, del = edit ? this._copies(e, 2) : [];
     return {
       label: e.summary, head: html`<span class="grow">${e.cals.map((c) => html`<span class="tag mute" style="--c:${c.css}">${c.name}</span>`)}</span><button class="x" aria-label=${t("close")} @click=${this._closeSheet}>${svg(I.mdiClose)}</button>`,
       body: html`<div class="big" style="--c:${cal.css}">${e.summary}</div>
@@ -135,10 +147,10 @@ export const sheetMixin = (Base) => class extends Base {
         ${e.location ? html`<div class="fact">${svg(I.mdiMapMarkerOutline)}<p>${e.location}<br /><a href="https://maps.apple.com/?q=${encodeURIComponent(e.location)}" target="_blank" rel="noreferrer">${t("open_map")}</a></p></div>` : ""}
         ${e.rrule || e.recurrence_id ? html`<div class="fact">${svg(I.mdiRepeat)}<p>${t(Object.keys(RULES).find((k) => e.rrule?.endsWith(RULES[k])) || "custom_repeat")}</p></div>` : ""}
         ${e.description ? html`<div class="fact">${svg(I.mdiTextLong)}<p>${links.map((p, i) => (i % 2 ? html`<a href=${p} target="_blank" rel="noreferrer">${p}</a>` : p))}</p></div>` : ""}
-        ${canEdit || canDel ? html`<div class="btns">
+        ${canEdit || del.length ? html`<div class="btns">
           ${canEdit ? html`<button class="btn" @click=${() => this._editEvent(e)}>${svg(I.mdiPencilOutline)}${t("edit")}</button>` : ""}
-          ${canDel ? html`<button class="btn bad" @click=${() => { this._err = ""; this._sheet = e.recurrence_id ? { type: "series", mode: "delete", e } : { type: "confirm", text: t("delete_event_q"), yes: t("delete"), run: () => this._deleteEvent(e), own: true }; }}>${svg(I.mdiTrashCanOutline)}${t("delete")}</button>` : ""}</div>`
-          : this._config.allow_edit ? html`<p class="mute" style="font-size:14px">${t("readonly")}</p>` : ""}`,
+          ${del.length ? html`<button class="btn bad" @click=${() => { this._err = ""; this._sheet = e.recurrence_id ? { type: "series", mode: "delete", e } : { type: "confirm", text: del.length > 1 ? t("delete_from_q", { l: this._names(e.cals.filter((c) => del.some((x) => x.entity === c.entity))) }) : t("delete_event_q"), yes: t("delete"), run: () => this._deleteEvent(e), own: true }; }}>${svg(I.mdiTrashCanOutline)}${t("delete")}</button>` : ""}</div>` : ""}
+        ${this._limits(e)}`,
     };
   }
   _sheet_series({ mode, e }) {
@@ -162,12 +174,12 @@ export const sheetMixin = (Base) => class extends Base {
     return html`<div class="seg"><button aria-pressed=${now === "event"} @click=${() => swap("event")}>${this._t("event")}</button><button aria-pressed=${now === "todo"} @click=${() => swap("todo")}>${this._t("todo")}</button></div>`;
   }
   _sheet_edit() {
-    const t = this._t, d = this._draft, label = t(d.orig ? "edit_event" : "new_event"), cals = this.model.cals.filter((c) => c.features & 1);
+    const t = this._t, d = this._draft, label = t(d.orig ? "edit_event" : "new_event"), cals = this.model.cals.filter((c) => c.features & 1), to = cals.find((c) => c.entity === d.entity);
     return {
       label, tall: true, head: this._formHead(label, d.summary.trim(), () => this._saveEvent(), t(d.orig ? "save" : "add")),
       body: html`${this._kind("event")}
         <label class="f"><input class="in" id="tittel" .value=${d.summary} placeholder=${t("title")} aria-label=${t("title")} autocomplete="off" enterkeyhint="done" @input=${(e) => this._set({ summary: e.target.value })} /></label>
-        ${d.orig ? "" : html`<div class="f"><span>${t("which_calendar")}</span>${this._pick(cals, d.entity, (entity) => this._set({ entity }))}</div>`}
+        ${d.orig ? "" : html`<div class="f"><span>${t("which_calendar")}</span>${this._pick(cals, d.entity, (entity) => this._set({ entity }))}${to && !(to.features & 4) ? html`<p class="mute why">${t("limit_new", { l: to.name })}</p>` : ""}</div>`}
         <button class="sw plain" role="switch" aria-checked=${d.allDay} @click=${() => this._set({ allDay: !d.allDay })}><span class="grow">${t("all_day")}</span><span class="tg"></span></button>
         <div class="f" style="margin-top:10px"><span>${t("starts")}</span><div class="two ${d.allDay ? "one" : ""}"><input class="in" type="date" aria-label=${t("starts")} .value=${d.d1} @change=${(e) => this._moveStart({ d1: e.target.value })} />${d.allDay ? "" : html`<input class="in" type="time" aria-label="${t("starts")}, ${t("clock")}" .value=${d.t1} @change=${(e) => this._moveStart({ t1: e.target.value })} />`}</div></div>
         <div class="f"><span>${t("ends")}</span><div class="two ${d.allDay ? "one" : ""}"><input class="in" type="date" aria-label=${t("ends")} .value=${d.d2} min=${d.d1} @change=${(e) => this._set({ d2: e.target.value })} />${d.allDay ? "" : html`<input class="in" type="time" aria-label="${t("ends")}, ${t("clock")}" .value=${d.t2} @change=${(e) => this._set({ t2: e.target.value })} />`}</div></div>

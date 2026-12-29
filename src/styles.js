@@ -10,7 +10,7 @@ export const styles = css`
     -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
   }
   * { box-sizing: border-box; }
-  ha-card { position: relative; display: flex; flex-direction: column; overflow: hidden; height: var(--h, auto); background: var(--bg);
+  ha-card { position: relative; display: flex; overflow: hidden; height: var(--h, auto); background: var(--bg);
     color: var(--ink); font-family: var(--ha-font-family-body, inherit); font-size: var(--l); line-height: 1.35; }
   .auto ha-card { min-height: 480px; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: inherit; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
@@ -27,6 +27,9 @@ export const styles = css`
   .run.pad { flex: 1; padding-right: 12px; margin-right: -8px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); }
   .probe { position: absolute; visibility: hidden; font-size: var(--m); }
 
+  .cal { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .beside { flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); }
+
   /* Øverst */
   .title { font: 600 var(--xl)/1.2 var(--ha-font-family-heading, inherit); padding: 12px 16px 0; }
   .tabs { display: flex; align-items: center; gap: 2px; padding: 4px 8px 0; flex: none; }
@@ -41,6 +44,10 @@ export const styles = css`
   .tools .plus i { width: 36px; height: 36px; border-radius: 50%; background: var(--act); color: var(--on-act); display: grid; place-items: center; }
   .tools .flag::after { content: ""; position: absolute; top: 9px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--act); }
   .tod span { width: 24px; height: 24px; border: 2px solid currentColor; border-top-width: 6px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+  /* På brede skjermer står måneden, fanene og knappene på én linje. */
+  .top { display: contents; } .wide .top { display: flex; align-items: center; padding: 6px 8px 0 16px; flex: none; }
+  .wide .tools { display: contents; } .wide .tools h2 { flex: none; min-width: 140px; } .wide .tools button { order: 3; }
+  .wide .tabs { order: 2; flex: 1; justify-content: center; padding: 0 8px; } .wide .tabs button { flex: none; padding: 0 16px; }
   .under { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 2px 10px 0; flex: none; }
   .days { display: flex; flex: none; border-radius: 19px; background: var(--soft); padding: 2px; }
   .days button { min-width: 36px; height: 36px; text-align: center; border-radius: 17px; font-size: var(--m); font-weight: 500; color: var(--mute); position: relative; }
@@ -138,6 +145,7 @@ export const styles = css`
   .row + .row { border-top: 1px solid color-mix(in srgb, var(--c) 18%, transparent); }
   .row .check { margin: 0 -10px 0 -10px; }
   .row > button.grow { padding: 8px 0; min-height: 50px; display: flex; align-items: center; gap: 10px; }
+  .beside .row > button.grow { flex-wrap: wrap; row-gap: 0; align-content: center; } .beside .row > button > .grow { flex: 1 1 auto; } /* fristen under når den ikke får plass ved siden av */
   .row .t { line-height: 1.3; overflow-wrap: anywhere; text-wrap: pretty; }
   .row .n2 { font-size: var(--m); color: var(--mute); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   .due { font-size: var(--s); color: var(--mute); white-space: nowrap; }
@@ -238,6 +246,7 @@ export const styles = css`
   .x { width: 44px; height: 44px; display: grid; place-items: center; color: var(--mute); }
   .btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 14px; font-weight: 500; background: var(--soft); flex: 1; text-align: center; }
   .btn.fill2 { background: var(--act); color: var(--on-act); } .btn.bad { color: var(--error-color); }
+  .why { font-size: var(--m); line-height: 1.4; margin: 10px 0 0; }
   .btns { display: flex; gap: 8px; margin-top: 16px; } .btns.col { flex-direction: column; }
   .big { font-size: 22px; font-weight: 600; line-height: 1.25; margin: 2px 0 14px; padding-left: 12px; border-left: 4px solid var(--c); overflow-wrap: anywhere; }
   .fact { display: flex; gap: 12px; padding: 10px 0; align-items: flex-start; } .fact .i { color: var(--mute); margin-top: 1px; }

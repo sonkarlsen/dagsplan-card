@@ -20,7 +20,8 @@ const nb = {
   done_toast: "«{t}» er fullført", undo: "Angre", failed: "Det gikk ikke: {e}", load_failed: "Får ikke hentet {n}",
   no_setup: "Ingen kalendere er valgt ennå", no_setup_hint: "Åpne redigeringen av kortet og velg kalenderne og listene du vil se.",
   end_before_start: "Slutt må være etter start", show_month: "Vis måned", show_week: "Vis uke", open_map: "Åpne i kart", showmore_n: "Vis {n} til",
-  readonly: "Denne kalenderen kan ikke endres fra Home Assistant.",
+  limit_add: "Home Assistant kan legge til hendelser i {l}, men ikke endre eller slette dem. Gjør det i kalenderappen din.", limit_read: "Home Assistant kan bare lese {l}. Gjør endringer i kalenderappen din.",
+  limit_some: "Hendelsen ligger også i {l}, og der kan den ikke endres fra Home Assistant.", limit_new: "Hendelser i {l} kan ikke endres eller slettes herfra etterpå.", delete_from_q: "Vil du slette hendelsen fra {l}?",
 };
 const en = {
   everyone: "Everyone", shared: "Other", show_for: "Show for", days_label: "Number of days", n_days1: "1 day", n_days: "{n} days", who: "Who", who_none: "Without a name, the task follows its list.", me: "you",
@@ -44,7 +45,8 @@ const en = {
   done_toast: "“{t}” completed", undo: "Undo", failed: "That didn't work: {e}", load_failed: "Can't load {n}",
   no_setup: "No calendars chosen yet", no_setup_hint: "Edit the card and choose the calendars and lists you want to see.",
   end_before_start: "The end must be after the start", show_month: "Show month", show_week: "Show week", open_map: "Open in maps", showmore_n: "Show {n} more",
-  readonly: "This calendar can't be changed from Home Assistant.",
+  limit_add: "Home Assistant can add events to {l}, but not change or delete them. Use your calendar app for that.", limit_read: "Home Assistant can only read {l}. Make changes in your calendar app.",
+  limit_some: "This event is also in {l}, where it can't be changed from Home Assistant.", limit_new: "Events in {l} can't be changed or deleted from here afterwards.", delete_from_q: "Delete this event from {l}?",
 };
 
 export function translator(lang) {
