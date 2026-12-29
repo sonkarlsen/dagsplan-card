@@ -25,9 +25,9 @@ export class DagsplanCard extends sheetMixin(LitElement) {
   static styles = styles;
   static properties = {
     preview: { type: Boolean }, layout: { attribute: false },
-    _config: { state: true }, _view: { state: true }, _sel: { state: true }, _listTo: { state: true }, _listFrom: { state: true },
+    _config: { state: true }, _tab: { state: true }, _land: { state: true }, _sel: { state: true }, _listTo: { state: true }, _listFrom: { state: true },
     _now: { state: true }, _sheet: { state: true }, _hidden: { state: true }, _tick: { state: true }, _monthH: { state: true }, _dayAnim: { state: true },
-    _open: { state: true }, _typed: { state: true }, _who: { state: true }, _days: { state: true }, _w: { state: true }, _font: { state: true },
+    _open: { state: true }, _typed: { state: true }, _who: { state: true }, _pickedDays: { state: true }, _full: { state: true }, _font: { state: true },
   };
 
   static getConfigElement() { return document.createElement("dagsplan-card-editor"); }
@@ -52,14 +52,29 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     this._pending = new Map();
     this._hidden = new Set();
     try { this._hidden = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || "[]")); } catch { /* privat modus */ }
-    this._days = 1;
-    try { this._days = Math.min(3, Math.max(1, Number(localStorage.getItem(DAYS_KEY)) || 1)); } catch { /* privat modus */ }
+    this._pickedDays = 1;
+    try { this._pickedDays = Math.min(7, Math.max(1, Number(localStorage.getItem(DAYS_KEY)) || 1)); } catch { /* privat modus */ }
     this._range = { from: D.addMonths(this._today, -1), to: D.addMonths(this._today, 3) };
     this._store = new Store((what) => {
       if (what !== "weather") this._model = this._lanes = undefined;
       this._tick = (this._tick || 0) + 1;
     });
   }
+
+  /* ---------- Plass ---------- */
+  /** Listene står ved siden av kalenderen når skjermen er bred og ligger. Da trengs ikke fanen Lister. */
+  get _beside() {
+    const c = this._config;
+    return !!(this._land && this._full >= 800 && c.lists_beside && c.todo_lists.length && c.views.includes("lists") && c.views.length > 1);
+  }
+  get _side() { return this._beside ? Math.round(Math.min(400, Math.max(300, this._full * 0.32))) : 0; }
+  /** Bredden kalenderen har for seg selv. */
+  get _w() { return this._full ? this._full - this._side : 0; }
+  get _view() { return this._beside && this._tab === "lists" ? this._calTab || this._config.views.find((v) => v !== "lists") : this._tab; }
+  set _view(v) { this._tab = v; if (v !== "lists") this._calTab = v; }
+  /** Så mange dager det er plass til i Dag: tre på telefon, opptil sju på nettbrett. */
+  get _maxDays() { return Math.max(3, Math.min(7, Math.floor((this._w - 64) / 90))); }
+  get _days() { return Math.min(this._pickedDays, this._maxDays); }
 
   /* ---------- Home Assistant ---------- */
   setConfig(config) {
@@ -102,6 +117,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     // Skriften kan komme etter kortet. Da måles teksten på nytt.
     document.fonts?.addEventListener("loadingdone", (this._fontsIn = () => (this._font = undefined)));
     window.addEventListener("resize", this._measureLater);
+    this.addEventListener("focusout", this._measureLater);
     document.addEventListener("visibilitychange", (this._vis = () => document.visibilityState === "visible" && this._minute()));
     requestAnimationFrame(this._measureLater);
   }
@@ -110,6 +126,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     this._store.stop();
     clearInterval(this._clock);
     window.removeEventListener("resize", this._measureLater);
+    this.removeEventListener("focusout", this._measureLater);
     document.removeEventListener("visibilitychange", this._vis);
     this._monthRo?.disconnect();
     this._aroundRo?.disconnect();
@@ -162,6 +179,10 @@ export class DagsplanCard extends sheetMixin(LitElement) {
   _measure() {
     if (!this._config || !this.isConnected) return;
     const st = this.style, space = this._config.bottom_space || 0, was = st.marginBottom;
+    // Et tastatur gjør skjermen lavere. Oppsettet skal ikke bytte mens noen skriver.
+    let on = document.activeElement;
+    while (on?.shadowRoot?.activeElement) on = on.shadowRoot.activeElement;
+    if (this._land === undefined || !/^(input|textarea|select)$/.test(on?.localName || "")) this._land = window.innerWidth > window.innerHeight && window.innerHeight >= 500;
     let h = "auto", pad = `${space}px`, under = 0;
     if (this.preview) { h = "600px"; pad = "0px"; }
     else if (this._config.height === "full") {
@@ -353,7 +374,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     }
   }
   async _addTo(list, typed) {
-    const { text, who } = this._tags.read(typed.trim()), lane = this._lane("lists"), note = !!(list.features & 64);
+    const { text, who } = this._tags.read(typed.trim()), lane = this._listLane(), note = !!(list.features & 64);
     if (!text) return;
     // Står du hos én person, og listen ikke er dennes, gjelder det du legger til den personen.
     if (!who.length && lane && !this._inLane(list.entity, lane)) who.push(lane);
@@ -386,7 +407,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     if (card !== this._widthEl) {
       this._widthRo?.disconnect();
       this._widthEl = card;
-      (this._widthRo = new ResizeObserver(() => { if (card.clientWidth) this._w = card.clientWidth; })).observe(card);
+      (this._widthRo = new ResizeObserver(() => { if (card.clientWidth) this._full = card.clientWidth; })).observe(card);
     }
     const family = getComputedStyle(card).fontFamily, size = parseFloat(getComputedStyle(probe).fontSize) || 14;
     if (this._font?.family !== family || this._font.m !== size) this._font = { family, m: size, width: ruler(family) };
@@ -430,29 +451,31 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     const m = this.model;
     const bad = [...m.cals, ...m.lists].filter((c) => this._store.errors.has(c.entity) || !this._hass.states[c.entity]);
     return html`<div class=${cls} style=${styleMap({ "--wn": cfg.show_week_numbers ? "26px" : "0px" })}>
-      <ha-card>
+      <ha-card><div class="cal ${this._w >= 700 ? "wide" : ""}">
         ${cfg.title ? html`<div class="title">${cfg.title}</div>` : ""}
-        ${this._bar()}
-        ${this._tabs()}
+        <div class="top">${this._bar()}${this._tabs()}</div>
         ${bad.length ? html`<div class="warn">${svg(I.mdiAlertCircleOutline)}<span>${t("load_failed", { n: bad.map((b) => b.name).join(", ") })}</span></div>` : ""}
         ${this._under()}
-        ${this._view === "agenda" || this._view === "day" ? this._strip() : ""}
-        <div class="main">${this[`_${this._view}View`]()}</div><i class="probe" aria-hidden="true"></i>
+        ${this._view === "agenda" || (this._view === "day" && this._days < 7) ? this._strip() : ""}
+        <div class="main">${this[`_${this._view}View`]()}</div><i class="probe" aria-hidden="true"></i></div>
+        ${this._beside ? html`<aside class="beside" style="width:${this._side}px" aria-label=${t("view_lists")}>${this._listsView()}</aside>` : ""}
       </ha-card>
       ${this._renderSheet()}
     </div>`;
   }
 
   _tabs() {
-    const v = this._config.views;
+    const v = this._config.views.filter((x) => x !== "lists" || !this._beside);
     if (v.length < 2) return "";
     const open = this._openCount();
     return html`<div class="tabs" role="tablist">${v.map((x) => html`
       ${x === "lists" && v.length > 1 ? html`<span class="sep"></span>` : ""}
       <button role="tab" aria-selected=${x === this._view} @click=${() => this._setView(x)}>${this._t(`view_${x}`)}${x === "lists" && open ? html`<span class="n">${open}</span>` : ""}</button>`)}</div>`;
   }
-  _openCount() { return this._shownLists().reduce((n, l) => n + this._itemsFor(l.entity, this._lane("lists")).filter((i) => i.status === "needs_action").length, 0); }
-  _shownLists() { const id = this._lane("lists"); return this.model.lists.filter((l) => !this._hidden.has(l.entity) && (this._inLane(l.entity, id) || this._itemsFor(l.entity, id).some((i) => i.status === "needs_action"))); }
+  _openCount() { return this._shownLists().reduce((n, l) => n + this._itemsFor(l.entity, this._listLane()).filter((i) => i.status === "needs_action").length, 0); }
+  /** Ved siden av kalenderen gjelder listene den samme personen som kalenderen. */
+  _listLane() { return this._lane(this._beside ? this._view : "lists"); }
+  _shownLists() { const id = this._listLane(); return this.model.lists.filter((l) => !this._hidden.has(l.entity) && (this._inLane(l.entity, id) || this._itemsFor(l.entity, id).some((i) => i.status === "needs_action"))); }
   _face(l, cls = "") {
     if (!l) return html`<span class="face all ${cls}">${svg(I.mdiAccountGroupOutline)}</span>`;
     return html`<span class="face ${cls} ${l.auto ? "all" : ""}" style="--c:${l.css}">${l.icon ? html`<ha-icon .icon=${l.icon}></ha-icon>` : l.picture ? html`<img src=${l.picture} alt="" />` : svg(l.auto ? I.mdiAccountGroupOutline : I.mdiAccountOutline)}</span>`;
@@ -486,12 +509,12 @@ export class DagsplanCard extends sheetMixin(LitElement) {
   _under() {
     const day = this._view === "day", faces = this._sideBySide(this._view) ? "" : this._faces();
     if (!faces && !day) return "";
-    return html`<div class="under">${faces || html`<span class="grow"></span>`}${day ? html`<div class="days" role="radiogroup" aria-label=${this._t("days_label")}>${[1, 2, 3].map((n) => html`<button role="radio" aria-checked=${n === this._days} aria-label=${this._nDays(n)} @click=${() => this._setDays(n)}>${n === this._days ? this._nDays(n) : n}</button>`)}</div>` : ""}</div>`;
+    return html`<div class="under">${faces || html`<span class="grow"></span>`}${day ? html`<div class="days" role="radiogroup" aria-label=${this._t("days_label")}>${Array.from({ length: this._maxDays }, (_, i) => i + 1).map((n) => html`<button role="radio" aria-checked=${n === this._days} aria-label=${this._nDays(n)} @click=${() => this._setDays(n)}>${n === this._days ? this._nDays(n) : n}</button>`)}</div>` : ""}</div>`;
   }
   _nDays(n) { return n === 1 ? this._t("n_days1") : this._t("n_days", { n }); }
   _setDays(n) {
     this._haptic("selection");
-    this._days = n;
+    this._pickedDays = n;
     try { localStorage.setItem(DAYS_KEY, String(n)); } catch { /* privat modus */ }
   }
   _weekIndex(d) { return Math.floor(D.daysBetween(this._weekBase, d) / 7); }
@@ -682,11 +705,12 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     const set = (size, ratio, time = true) => {
       const line = size * ratio, timed = time && !e.todo && high >= line + sub, max = Math.max(1, Math.floor((high - (timed ? sub : 0)) / line));
       const r = this._font && this._w && room > 14 ? fit(e.summary, room - 1, max, this._font.width(`500 ${size}px`)) : null;
-      return { size, line, ratio, timed, max, n: r?.lines.length || 1, cut: !r || r.cut, title: r?.lines.map((l) => html`<span class="ln">${l} </span>`) };
+      return { size, line, ratio, timed, max, n: r?.lines.length || 1, cut: !r || r.cut, hard: r?.hard, title: r?.lines.map((l) => html`<span class="ln">${l} </span>`) };
     };
     // Tittelen går foran klokkeslettet, og litt mindre skrift er bedre enn en kuttet tittel.
     const size = slim ? 13 : this._font?.m || 14, first = set(size, 1.25);
-    const s = first.cut ? [[size, 1.25, false], ...(slim ? [[11.5, 1.15], [11.5, 1.15, false]] : [])].map((x) => set(...x)).find((x) => !x.cut) || first : first;
+    const tries = first.cut || first.hard ? [first, ...[[size, 1.25, false], ...(slim ? [[11.5, 1.15], [11.5, 1.15, false], [10.5, 1.15]] : [])].map((x) => set(...x))] : [first];
+    const s = tries.find((x) => !x.cut && !x.hard) || tries.find((x) => !x.cut) || first;
     const one = s.cut && s.max === 1, { timed, line } = s, title = one || !s.title ? html`<span class="run over">${e.summary}</span>` : s.title;
     let when = this._when(e, day);
     if (this._w && this._wide(when, small) > room - 1) when = e.start >= day ? this._f.time(e.start) : `–${this._f.time(e.end)}`;
@@ -701,10 +725,15 @@ export class DagsplanCard extends sheetMixin(LitElement) {
   }
   /** Heldags over flere dager: én stripe som strekker seg så langt hendelsen varer. */
   _allDays(days, now) {
+    // Litt mindre skrift er bedre enn en kuttet tittel.
+    const text = (s, room) => {
+      const r = this._font && this._w ? fit(s, room - 1, 3, this._font.width("400 13px")) : null, small = r && (r.cut || r.hard);
+      return html`<span style=${small ? "font-size:11.5px" : ""}>${this._lines(s, room, 3, small ? 11.5 : 13)}</span>`;
+    };
     const bars = L.weekBars([...(now >= 0 ? this.model.overdue.map((e) => ({ ...e, start: this._today, end: D.addDays(this._today, 1), allDay: true, late: true })) : []), ...this.model.all.filter(L.isBanner)], days[0], days.length);
     const n = days.length, col = (this._w - 64 - 3 * (n - 1)) / n;
     return bars.length ? html`<div class="allday flere" style="--n:${days.length}">${bars.map(({ e, from, to, lane, before, after }) => html`<button class="ab ${e.todo ? "todo" : ""} ${e.late ? "late" : ""} ${before ? "before" : ""} ${after ? "after" : ""}" style="--c:${e.cals[0].css};grid-column:${from + 1}/${to + 2};grid-row:${lane + 1}" aria-label=${e.summary}
-      @click=${() => (e.todo ? this._openTodo(e.list, e.todo) : this._openEvent(e))}>${e.todo ? html`<i></i>` : ""}<span>${this._lines(e.summary, col * (to - from + 1) + 3 * (to - from) - 14 - (e.todo ? 19 : 0), 3, 13)}</span></button>`)}</div>` : "";
+      @click=${() => (e.todo ? this._openTodo(e.list, e.todo) : this._openEvent(e))}>${e.todo ? html`<i></i>` : ""}${text(e.summary, col * (to - from + 1) + 3 * (to - from) - 14 - (e.todo ? 19 : 0))}</button>`)}</div>` : "";
   }
   _swStart(e) { const t = e.touches[0]; this._sw = { x: t.clientX, y: t.clientY }; }
   _swEnd(e) {
@@ -722,7 +751,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     return html`<div class="scroll">${lists.length ? repeat(lists, (l) => l.entity, (l) => this._listCard(l)) : html`<div class="empty">${svg(I.mdiCheckboxMarkedCircleOutline)}<b>${this._t("empty_list")}</b></div>`}</div>`;
   }
   _listCard(l) {
-    const t = this._t, cfg = this._config, items = this._items(l.entity) && this._itemsFor(l.entity, this._lane("lists")), typed = this._typed[l.entity] || "";
+    const t = this._t, cfg = this._config, items = this._items(l.entity) && this._itemsFor(l.entity, this._listLane()), typed = this._typed[l.entity] || "";
     const open = (items || []).filter((i) => i.status === "needs_action" || this._pending.has(i.uid)), done = (items || []).filter((i) => i.status === "completed" && !this._pending.has(i.uid));
     if (cfg.todo_sort === "alpha") open.sort((a, b) => a.summary.localeCompare(b.summary, this._f.lang));
     if (cfg.todo_sort === "due") open.sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));

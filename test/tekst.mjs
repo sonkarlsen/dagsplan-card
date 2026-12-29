@@ -5,8 +5,8 @@ const cases = [
   ["Jobb", 8, 2, "Jobb"], ["Ringe forsikringen", 12, 2, "Ringe|forsikringen"], ["Crosstrening", 9, 3, "Cross-|trening"], ["Foreldremøte", 9, 3, "Foreldre-|møte"],
   ["Betale strømregningen", 10, 3, "Betale|strøm-|regningen"], ["Betale strømregningen", 13, 2, "Betale strøm-|regningen"], ["Bestille time til barnehagen", 14, 2, "Bestille time|til barnehagen"],
   ["Bestille time til barnehagen", 14, 1, "Bestille time…"], ["Sette ut papirsøpla", 12, 1, "Sette ut…"], ["Babysvømming", 8, 2, "Baby-|svømming"], ["Babysvømming", 8, 1, "Babysvø…"],
-  ["Fast fredagstaco", 9, 3, "Fast|fredags-|taco"], ["EU-kontroll av bilen", 9, 3, "EU-|kontroll|av bilen"], ["", 9, 2, ""], ["Ringe forsikringen", 9, 2, "Ringe|forsikri…"], ["AAAAAAAAAAAAAAAAAAAA", 6, 2, "AAAAAA|AAAAA…"],
-  ["Tannlegetime", 9, 2, "Tannlege-|time"], ["Middag hos farmor", 12, 1, "Middag…"], ["Møte: plan, budsjett", 12, 1, "Møte: plan…"],
+  ["Fast fredagstaco", 9, 3, "Fast|fredags-|taco"], ["EU-kontroll av bilen", 9, 3, "EU-|kontroll|av bilen"], ["", 9, 2, ""], ["Ringe forsikringen", 9, 2, "Ringe|forsikri…"], ["AAAAAAAAAAAAAAAAAAAA", 6, 2, "AAAAA-|AAAAA…"],
+  ["Foreldremøte", 5, 4, "Fore-|ldre-|møte"], ["Tannlegetime", 9, 2, "Tannlege-|time"], ["Middag hos farmor", 12, 1, "Middag…"], ["Møte: plan, budsjett", 12, 1, "Møte: plan…"],
 ];
 let bad = 0;
 for (const [t, r, m, want] of cases) { const got = f(t, r, m); if (got !== want) { bad++; console.log("AVVIK", JSON.stringify(t), r, m, "→", got, "ventet", want); } }

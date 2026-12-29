@@ -22,6 +22,7 @@ export const DEFAULTS = {
   follow_user: ["agenda"],
   lane_views: ["week"],
   weather_entity: "",
+  lists_beside: true,
   todo_sort: "none",
   show_completed: true,
   show_suggestions: true,
