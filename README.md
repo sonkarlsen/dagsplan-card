@@ -11,7 +11,7 @@ A Home Assistant card for calendars and to-do lists, made for phones and at home
 ## Features
 
 - **Agenda, Day, Week, Month and Lists** as tabs. Hide the ones you don't use.
-- **One to three days** in Day on a phone, and up to seven on a tablet. You choose in the card itself, and the choice is remembered on that device.
+- **One to three days** in Day on a phone, and up to seven on a tablet. You choose under *Show and hide* in the card, and the choice is remembered on that device.
 - **Lists beside the calendar** on a tablet in landscape, whichever calendar tab is open. They follow the person you have chosen.
 - **Lanes** group calendars and lists for a person, or under a name you choose. Week shows the lanes side by side.
 - **Follows the logged-in user.** Agenda opens on the person who is logged in. You choose which other tabs should do the same.

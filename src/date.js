@@ -50,6 +50,9 @@ export function formatters(locale) {
   if (tf === "24") timeOpts.hourCycle = "h23";
   if (tf === "12") Object.assign(timeOpts, { hour: "numeric", hour12: true });
   const timeLang = tf === "system" ? undefined : lang;
+  // Med AM og PM: «9:00 AM», og bare «9 AM» i den smale margen på tidslinjen.
+  const half = fmt(timeLang, timeOpts).resolvedOptions().hour12;
+  if (half) timeOpts.hour = "numeric";
   const names = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
   let first = names.indexOf(locale?.first_weekday);
   if (first < 0) {
@@ -64,6 +67,7 @@ export function formatters(locale) {
     lang,
     firstWeekday: first,
     time: (d) => fmt(timeLang, timeOpts).format(d),
+    hour: (d) => fmt(timeLang, half ? { hour: "numeric", hour12: true } : timeOpts).format(d),
     weekdayShort: (d) => noDot(fmt(lang, { weekday: "short" }).format(d)),
     monthShort: (d) => noDot(fmt(lang, { month: "short" }).format(d)),
     month: (d) => cap(fmt(lang, { month: "long" }).format(d)),

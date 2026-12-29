@@ -1,5 +1,5 @@
 const nb = {
-  everyone: "Alle", shared: "Øvrige", show_for: "Vis for", days_label: "Antall dager", n_days1: "1 dag", n_days: "{n} dager", who: "Hvem", who_none: "Uten navn følger oppgaven listen den ligger i.", me: "deg",
+  everyone: "Alle", shared: "Øvrige", show_for: "Vis for", days_label: "Antall dager i Dag", n_days1: "1 dag", n_days: "{n} dager", who: "Hvem", who_none: "Uten navn følger oppgaven listen den ligger i.", me: "deg",
   view_agenda: "Agenda", view_day: "Dag", view_week: "Uke", view_month: "Måned", view_lists: "Lister",
   filter: "Vis og skjul", search: "Søk", search_hint: "Søk i hendelser og oppgaver", no_hits: "Ingen treff", go_today: "Gå til i dag", n_open: "{n} igjen", calendars: "Kalendere", new_here: "Ny",
   today: "I dag", tomorrow: "I morgen", yesterday: "i går", week: "Uke", calendar: "Kalender", lists: "Lister",
@@ -24,7 +24,7 @@ const nb = {
   limit_some: "Hendelsen ligger også i {l}, og der kan den ikke endres fra Home Assistant.", limit_new: "Hendelser i {l} kan ikke endres eller slettes herfra etterpå.", delete_from_q: "Vil du slette hendelsen fra {l}?",
 };
 const en = {
-  everyone: "Everyone", shared: "Other", show_for: "Show for", days_label: "Number of days", n_days1: "1 day", n_days: "{n} days", who: "Who", who_none: "Without a name, the task follows its list.", me: "you",
+  everyone: "Everyone", shared: "Other", show_for: "Show for", days_label: "Days shown in Day", n_days1: "1 day", n_days: "{n} days", who: "Who", who_none: "Without a name, the task follows its list.", me: "you",
   view_agenda: "Agenda", view_day: "Day", view_week: "Week", view_month: "Month", view_lists: "Lists",
   filter: "Show and hide", search: "Search", search_hint: "Search events and tasks", no_hits: "No matches", go_today: "Go to today", n_open: "{n} left", calendars: "Calendars", new_here: "New",
   today: "Today", tomorrow: "Tomorrow", yesterday: "yesterday", week: "Week", calendar: "Calendar", lists: "Lists",

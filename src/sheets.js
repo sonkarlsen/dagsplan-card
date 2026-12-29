@@ -217,7 +217,8 @@ export const sheetMixin = (Base) => class extends Base {
     };
     const row = (c) => html`<button class="sw ${this._hidden.has(c.entity) ? "off" : ""}" role="switch" style="--c:${c.css}" aria-checked=${!this._hidden.has(c.entity)} @click=${() => flip(c.entity)}><span class="grow cut">${c.name}</span><span class="tg"></span></button>`;
     const { cals, lists } = this.model;
-    return { label: t("filter"), body: html`${cals.length ? html`<div class="sec">${t("calendars")}</div>${cals.map(row)}` : ""}${lists.length ? html`<div class="sec">${t("lists")}</div>${lists.map(row)}` : ""}` };
+    const days = this._config.views.includes("day") ? html`<div class="sec">${t("days_label")}</div><div class="days" role="radiogroup" aria-label=${t("days_label")}>${Array.from({ length: this._maxDays }, (_, i) => i + 1).map((n) => html`<button role="radio" aria-checked=${n === this._days} aria-label=${this._nDays(n)} @click=${() => this._setDays(n)}>${n}</button>`)}</div>` : "";
+    return { label: t("filter"), body: html`${days}${cals.length ? html`<div class="sec">${t("calendars")}</div>${cals.map(row)}` : ""}${lists.length ? html`<div class="sec">${t("lists")}</div>${lists.map(row)}` : ""}` };
   }
   _sheet_search() {
     const t = this._t, q = (this._q || "").trim().toLowerCase(), has = (...s) => s.some((x) => x && x.toLowerCase().includes(q)), today = this._today;
