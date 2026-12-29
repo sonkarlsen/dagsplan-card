@@ -1,0 +1,53 @@
+const nb = {
+  everyone: "Alle", shared: "Øvrige", show_for: "Vis for", days_label: "Antall dager", n_days1: "1 dag", n_days: "{n} dager", who: "Hvem", who_none: "Uten navn følger oppgaven listen den ligger i.", me: "deg",
+  view_agenda: "Agenda", view_day: "Dag", view_week: "Uke", view_month: "Måned", view_lists: "Lister",
+  filter: "Vis og skjul", search: "Søk", search_hint: "Søk i hendelser og oppgaver", no_hits: "Ingen treff", go_today: "Gå til i dag", n_open: "{n} igjen", calendars: "Kalendere", new_here: "Ny",
+  today: "I dag", tomorrow: "I morgen", yesterday: "i går", week: "Uke", calendar: "Kalender", lists: "Lister",
+  nothing_today: "Ingenting i dag", nothing_day: "Ingen planer",
+  all_day: "Hele dagen", day_of: "dag {a} av {b}", from: "fra {t}", until: "til {t}",
+  left: "{t} igjen", in: "om {t}", h: "t", min: "min",
+  overdue: "Forfalt {d}", due_today: "I dag", due_tomorrow: "I morgen",
+  show_more: "Vis lenger frem", no_more: "Ingen flere planer frem til {d}",
+  new_event: "Ny hendelse", edit_event: "Endre hendelse", new_todo: "Ny oppgave", edit_todo: "Endre oppgave",
+  event: "Hendelse", todo: "Oppgave", title: "Tittel", location: "Sted", notes: "Notat",
+  starts: "Starter", ends: "Slutter", repeat: "Gjentas", which_calendar: "Kalender", which_list: "Liste", due: "Frist", clock: "Klokkeslett", no_due: "Ingen frist",
+  never: "Aldri", daily: "Hver dag", weekly: "Hver uke", monthly: "Hver måned", yearly: "Hvert år", custom_repeat: "Egen regel",
+  save: "Lagre", add: "Legg til", cancel: "Avbryt", close: "Lukk", edit: "Endre", delete: "Slett",
+  delete_event_q: "Vil du slette hendelsen?", delete_series_q: "Hendelsen gjentas. Hva vil du slette?", edit_series_q: "Hendelsen gjentas. Hva vil du endre?",
+  only_this: "Bare denne", this_future: "Denne og alle etter", delete_todo_q: "Vil du slette oppgaven?",
+  add_to: "Legg til i {l}", again: "Kjøpt før", completed: "Fullført", clear_completed: "Fjern alle fullførte", clear_q: "Fjerne {n} fullførte for godt?",
+  empty_list: "Listen er tom", empty_list_hint: "Skriv i feltet over for å legge til noe.",
+  done_toast: "«{t}» er fullført", undo: "Angre", failed: "Det gikk ikke: {e}", load_failed: "Får ikke hentet {n}",
+  no_setup: "Ingen kalendere er valgt ennå", no_setup_hint: "Åpne redigeringen av kortet og velg kalenderne og listene du vil se.",
+  end_before_start: "Slutt må være etter start", show_month: "Vis måned", show_week: "Vis uke", open_map: "Åpne i kart", showmore_n: "Vis {n} til",
+  readonly: "Denne kalenderen kan ikke endres fra Home Assistant.",
+};
+const en = {
+  everyone: "Everyone", shared: "Other", show_for: "Show for", days_label: "Number of days", n_days1: "1 day", n_days: "{n} days", who: "Who", who_none: "Without a name, the task follows its list.", me: "you",
+  view_agenda: "Agenda", view_day: "Day", view_week: "Week", view_month: "Month", view_lists: "Lists",
+  filter: "Show and hide", search: "Search", search_hint: "Search events and tasks", no_hits: "No matches", go_today: "Go to today", n_open: "{n} left", calendars: "Calendars", new_here: "New",
+  today: "Today", tomorrow: "Tomorrow", yesterday: "yesterday", week: "Week", calendar: "Calendar", lists: "Lists",
+  nothing_today: "Nothing today", nothing_day: "No plans",
+  all_day: "All day", day_of: "day {a} of {b}", from: "from {t}", until: "until {t}",
+  left: "{t} left", in: "in {t}", h: "h", min: "min",
+  overdue: "Overdue {d}", due_today: "Today", due_tomorrow: "Tomorrow",
+  show_more: "Show further ahead", no_more: "No more plans until {d}",
+  new_event: "New event", edit_event: "Edit event", new_todo: "New task", edit_todo: "Edit task",
+  event: "Event", todo: "Task", title: "Title", location: "Location", notes: "Notes",
+  starts: "Starts", ends: "Ends", repeat: "Repeats", which_calendar: "Calendar", which_list: "List", due: "Due", clock: "Time", no_due: "No due date",
+  never: "Never", daily: "Every day", weekly: "Every week", monthly: "Every month", yearly: "Every year", custom_repeat: "Custom rule",
+  save: "Save", add: "Add", cancel: "Cancel", close: "Close", edit: "Edit", delete: "Delete",
+  delete_event_q: "Delete this event?", delete_series_q: "This event repeats. What do you want to delete?", edit_series_q: "This event repeats. What do you want to change?",
+  only_this: "Only this one", this_future: "This and all after", delete_todo_q: "Delete this task?",
+  add_to: "Add to {l}", again: "Bought before", completed: "Completed", clear_completed: "Remove all completed", clear_q: "Remove {n} completed for good?",
+  empty_list: "The list is empty", empty_list_hint: "Type in the field above to add something.",
+  done_toast: "“{t}” completed", undo: "Undo", failed: "That didn't work: {e}", load_failed: "Can't load {n}",
+  no_setup: "No calendars chosen yet", no_setup_hint: "Edit the card and choose the calendars and lists you want to see.",
+  end_before_start: "The end must be after the start", show_month: "Show month", show_week: "Show week", open_map: "Open in maps", showmore_n: "Show {n} more",
+  readonly: "This calendar can't be changed from Home Assistant.",
+};
+
+export function translator(lang) {
+  const dict = /^(nb|nn|no|da)/.test(lang || "") ? nb : en;
+  return (k, vars) => (dict[k] ?? k).replace(/\{(\w+)\}/g, (_, v) => vars?.[v] ?? "");
+}

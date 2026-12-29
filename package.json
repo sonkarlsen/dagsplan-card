@@ -1,0 +1,23 @@
+{
+  "name": "dagsplan-card",
+  "version": "1.0.0",
+  "description": "Calendars and to-do lists on one page in Home Assistant, made for phones.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sonkarlsen/dagsplan-card.git"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/tekst.mjs && node test/merker.mjs"
+  },
+  "dependencies": {
+    "@mdi/js": "^7.4.47",
+    "lit": "^3.3.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,0 +1,134 @@
+# Dagsplan
+
+A Home Assistant card for calendars and to-do lists, made for phones. It fills its own page, follows your theme and has a visual editor for everything.
+
+![Agenda, three days, week and month in a light theme](docs/light.png)
+![Agenda, three days, week and lists in a dark theme](docs/dark.png)
+
+*The events, tasks and faces in the images are invented. The theme is [Nordslate](https://github.com/sonkarlsen/Nordslate).*
+
+## Features
+
+- **Agenda, Day, Week, Month and Lists** as tabs. Hide the ones you don't use.
+- **One, two or three days** in Day. You choose in the card itself, and the choice is remembered on that device.
+- **Lanes** group calendars and lists for a person, or under a name you choose. Week shows the lanes side by side.
+- **Follows the logged-in user.** Agenda opens on the person who is logged in. You choose which other tabs should do the same.
+- **Tasks for a person.** Give a whole list to a lane, or a single task to one or more people.
+- **Add, change and delete** events and tasks from the card, including repeating events, where the calendar or list allows it.
+- **Search, weather, overdue tasks** and suggestions for things you have had on the list before.
+- **Works under a navbar.** The card runs down behind a bar such as [Navbar Card](https://github.com/joseluis9595/lovelace-navbar-card), and the content stops above it.
+- Norwegian and English.
+
+## Installation
+
+You need Home Assistant 2026.11 or newer. The card is tested on 2026.12.
+
+### Marketplace (recommended)
+
+1. Go to **Settings > Marketplace** and choose **Add from link**.
+2. Paste `https://github.com/sonkarlsen/dagsplan-card`. Select **Dashboard** if you're asked for the type.
+3. Install it and refresh the browser. In the companion app, use **Settings > Companion app > Debugging > Reset frontend cache**.
+
+### Manual
+
+Copy `dist/dagsplan-card.js` to `/config/www/`, and add `/local/dagsplan-card.js` as a **JavaScript module** under **Settings > Dashboards > Resources**.
+
+## Setup
+
+1. Make a new view of the type **Panel (single card)**.
+2. Add the card **Dagsplan** and choose calendars and lists in the editor.
+3. Add a lane for each person, if you want lanes.
+
+If you use a navbar, put both cards in a **Vertical stack** in the panel view, or use a **Sections** view.
+
+### Lanes
+
+A lane is linked to a person in Home Assistant, or has a name of its own. The person gives the lane its name and picture, and lets the card recognise who is logged in. For that, the person must be linked to a user under **Settings > People**. An icon you choose replaces the picture.
+
+A calendar can be in several lanes. Calendars and lists outside every lane are shown to everyone, and gathered under *Other* in Week. Turn on **Always show** for a lane such as *Family*, so it is included when only one person is shown.
+
+### Tasks for a person
+
+Open a task and choose under **Who**, or type `@Name` when you add it. Home Assistant has no field for this, so the card saves `@Name` in the task's notes, or in the title when the list has no notes. The name is therefore visible if you open the list in another app.
+
+## Example
+
+```yaml
+type: custom:dagsplan-card
+calendars:
+  - entity: calendar.jonas
+    color: blue
+  - entity: calendar.ida
+    color: purple
+  - entity: calendar.family
+todo_lists:
+  - entity: todo.shopping
+  - entity: todo.chores
+lanes:
+  - person: person.jonas
+    calendars:
+      - calendar.jonas
+  - person: person.ida
+    calendars:
+      - calendar.ida
+  - name: Family
+    icon: mdi:home-outline
+    calendars:
+      - calendar.family
+    todo_lists:
+      - todo.shopping
+      - todo.chores
+    always: true
+weather_entity: weather.home
+```
+
+## Options
+
+Everything can be set in the visual editor.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `calendars` | | List of `entity`, with optional `name` and `color` |
+| `todo_lists` | | List of `entity`, with optional `name`, `color`, `icon` and `show_in_calendar` |
+| `lanes` | | List with `person`, `name`, `icon`, `color`, `calendars`, `todo_lists` and `always` |
+| `follow_user` | `[agenda]` | Tabs that open on the logged-in user |
+| `lane_views` | `[week]` | Tabs that show lanes side by side: `week`, `day` |
+| `views` | all | `agenda`, `day`, `week`, `month`, `lists` |
+| `start_view` | `agenda` | The tab the card opens on |
+| `title` | | Heading above the toolbar |
+| `weather_entity` | | Daily forecast next to the dates |
+| `event_style` | `block` | `block` or `line` |
+| `density` | `comfortable` | `comfortable` or `compact` |
+| `days_to_show` | `14` | Days Agenda loads at a time |
+| `show_empty_days` | `false` | Show days without plans in Agenda |
+| `show_week_numbers` | `true` | |
+| `day_start_hour` | `7` | Where Day starts when nothing is earlier |
+| `multiday` | `every` | Show long events on `every` day or only the `first` |
+| `past_events` | `dim` | `dim`, `show` or `hide` |
+| `merge_duplicates` | `true` | Merge identical events from several calendars |
+| `show_end_time`, `show_location`, `show_countdown`, `show_progress` | `true` | Details on events |
+| `show_calendar_name` | `false` | |
+| `todo_sort` | `none` | `none`, `alpha` or `due` |
+| `show_completed`, `show_suggestions` | `true` | |
+| `allow_edit` | `true` | Allow adding and changing from the card |
+| `height` | `full` | `full` fills the screen, `auto` follows the content |
+| `bottom_space` | `0` | Extra space at the bottom, in pixels. Space for a navbar is found automatically |
+| `haptics` | `true` | Vibrate on tap in the companion app |
+
+## Development
+
+```sh
+npm install
+npm test
+npm run build
+```
+
+The build writes `dist/dagsplan-card.js`, which is checked in so that Marketplace can install it.
+
+## Credits
+
+The idea of lanes comes from [Calendar Card Pro](https://github.com/alexpfau/calendar-card-pro). Dagsplan is written from scratch and shares no code with it.
+
+## Licence
+
+[MIT](LICENSE). The built file includes [Lit](https://lit.dev) (BSD-3-Clause) and icons from [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0).
