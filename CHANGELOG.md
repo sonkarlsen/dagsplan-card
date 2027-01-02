@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- New and edited tasks show at once, before Home Assistant has saved them. If saving fails, the task is removed again and the form comes back with everything you wrote.
+- Adding a task with a due date takes you to that day. When a new task isn't visible where you are, the card says where it is.
+- Checking off a task no longer flickers on a slow connection.
+
 ## 1.3.0
 
 - Tasks can repeat every day, week, other week, month or year. Checking one off gives it the next due date, counted from the previous one, and keeps its notes and people.
