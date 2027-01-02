@@ -5,7 +5,12 @@ import * as I from "./icons.js";
 import { svg } from "./icons.js";
 import { anchored, fromKeyed, nextDue, readRepeat, repeatKey, TASK_RULES } from "./repeat.js";
 
-const RULES = { daily: "FREQ=DAILY", weekly: "FREQ=WEEKLY", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
+const RULES = { daily: "FREQ=DAILY", weekly: "FREQ=WEEKLY", biweekly: "FREQ=WEEKLY;INTERVAL=2", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
+/** Valget en regel svarer til. Kalendere skriver den samme regelen litt ulikt. */
+const ruleKey = (rule) => {
+  const norm = (r) => r.toUpperCase().split(";").filter((p) => p && p !== "INTERVAL=1" && !p.startsWith("WKST=")).sort().join(";"), at = norm(rule || "");
+  return at ? Object.keys(RULES).find((k) => norm(RULES[k]) === at) || "custom" : "";
+};
 
 /** Arkene: se, lage, endre, søke og filtrere. */
 export const sheetMixin = (Base) => class extends Base {
@@ -52,7 +57,7 @@ export const sheetMixin = (Base) => class extends Base {
     const rule = e.rrule?.replace(/^RRULE:/, "") || "";
     this._draft = {
       orig: e, entity: e.entity, summary: e.summary, allDay: e.allDay, location: e.location, description: e.description, rrule: rule,
-      repeat: rule ? Object.keys(RULES).find((k) => RULES[k] === rule) || "custom" : "",
+      repeat: ruleKey(rule),
       d1: D.dayKey(e.start), t1: D.timeValue(e.start), d2: D.dayKey(e.allDay ? D.addDays(e.end, -1) : e.end), t2: D.timeValue(e.end),
     };
     if (e.allDay) Object.assign(this._draft, { t1: "12:00", t2: "13:00" });
@@ -100,7 +105,7 @@ export const sheetMixin = (Base) => class extends Base {
     const ev = { summary: dr.summary.trim(), dtstart: dr.allDay ? dr.d1 : D.toHaDateTime(s), dtend: dr.allDay ? D.dayKey(D.addDays(D.fromKey(dr.d2), 1)) : D.toHaDateTime(e) };
     if (dr.location.trim() || o) ev.location = dr.location.trim();
     if (dr.description.trim() || o) ev.description = dr.description.trim();
-    const rule = dr.repeat === "custom" ? dr.rrule : RULES[dr.repeat];
+    const rule = dr.repeat && ruleKey(dr.rrule) === dr.repeat ? dr.rrule : RULES[dr.repeat];
     if (rule && range !== "") ev.rrule = rule;
     return this._run(async () => {
       if (o) await this._onCopies(this._copies(o, 4), { type: "calendar/event/update", event: ev }, range);
@@ -185,7 +190,7 @@ export const sheetMixin = (Base) => class extends Base {
       body: html`<div class="big" style="--c:${cal.css}">${e.summary}</div>
         <div class="fact">${svg(I.mdiClockOutline)}<p>${when}${!e.allDay && n === 1 ? html`<br /><b>${f.time(e.start)} – ${f.time(e.end)}</b> <span class="mute">(${this._dur(e.end - e.start)})</span>` : e.allDay ? html`<br /><span class="mute">${t("all_day")}</span>` : ""}</p></div>
         ${e.location ? html`<div class="fact">${svg(I.mdiMapMarkerOutline)}<p>${e.location}<br /><a href="https://maps.apple.com/?q=${encodeURIComponent(e.location)}" target="_blank" rel="noreferrer">${t("open_map")}</a></p></div>` : ""}
-        ${e.rrule || e.recurrence_id ? html`<div class="fact">${svg(I.mdiRepeat)}<p>${t(Object.keys(RULES).find((k) => e.rrule?.endsWith(RULES[k])) || "custom_repeat")}</p></div>` : ""}
+        ${e.rrule || e.recurrence_id ? html`<div class="fact">${svg(I.mdiRepeat)}<p>${t((ruleKey(e.rrule?.replace(/^RRULE:/, "")) || "custom").replace("custom", "custom_repeat"))}</p></div>` : ""}
         ${e.description ? html`<div class="fact">${svg(I.mdiTextLong)}<p>${links.map((p, i) => (i % 2 ? html`<a href=${p} target="_blank" rel="noreferrer">${p}</a>` : p))}</p></div>` : ""}
         ${canEdit || del.length ? html`<div class="btns">
           ${canEdit ? html`<button class="btn" @click=${() => this._editEvent(e)}>${svg(I.mdiPencilOutline)}${t("edit")}</button>` : ""}
@@ -223,7 +228,7 @@ export const sheetMixin = (Base) => class extends Base {
         <button class="sw plain" role="switch" aria-checked=${d.allDay} @click=${() => this._set({ allDay: !d.allDay })}><span class="grow">${t("all_day")}</span><span class="tg"></span></button>
         <div class="f" style="margin-top:10px"><span>${t("starts")}</span><div class="two ${d.allDay ? "one" : ""}"><input class="in" type="date" aria-label=${t("starts")} .value=${d.d1} @change=${(e) => this._moveStart({ d1: e.target.value })} />${d.allDay ? "" : html`<input class="in" type="time" aria-label="${t("starts")}, ${t("clock")}" .value=${d.t1} @change=${(e) => this._moveStart({ t1: e.target.value })} />`}</div></div>
         <div class="f"><span>${t("ends")}</span><div class="two ${d.allDay ? "one" : ""}"><input class="in" type="date" aria-label=${t("ends")} .value=${d.d2} min=${d.d1} @change=${(e) => this._set({ d2: e.target.value })} />${d.allDay ? "" : html`<input class="in" type="time" aria-label="${t("ends")}, ${t("clock")}" .value=${d.t2} @change=${(e) => this._set({ t2: e.target.value })} />`}</div></div>
-        <label class="f"><span>${t("repeat")}</span><select class="in" @change=${(e) => this._set({ repeat: e.target.value })}>${["", "daily", "weekly", "monthly", "yearly", ...(d.repeat === "custom" ? ["custom"] : [])].map((r) => html`<option value=${r} ?selected=${r === d.repeat}>${t(r === "" ? "never" : r === "custom" ? "custom_repeat" : r)}</option>`)}</select></label>
+        <label class="f"><span>${t("repeat")}</span><select class="in" @change=${(e) => this._set({ repeat: e.target.value })}>${["", ...Object.keys(RULES), ...(d.repeat === "custom" ? ["custom"] : [])].map((r) => html`<option value=${r} ?selected=${r === d.repeat}>${t(r === "" ? "never" : r === "custom" ? "custom_repeat" : r)}</option>`)}</select></label>
         <label class="f"><span>${t("location")}</span><input class="in" .value=${d.location} autocomplete="off" @input=${(e) => this._set({ location: e.target.value })} /></label>
         <label class="f"><span>${t("notes")}</span><textarea class="in" .value=${d.description} @input=${(e) => this._set({ description: e.target.value })}></textarea></label>`,
     };
