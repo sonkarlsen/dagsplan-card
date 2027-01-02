@@ -67,6 +67,7 @@ export const sheetMixin = (Base) => class extends Base {
     this._sheet = { type: "todo" };
   }
   _openTodo(list, item) {
+    if (item.wait) return this._toast(this._t("saving", { t: item.summary }));
     const timed = item.due && !D.isDateOnly(item.due), at = item.due ? D.parseHaDate(item.due) : null;
     this._draft = { orig: item, entity: list.entity, summary: item.summary, description: item.description || "", who: [...item.who], d: at ? D.dayKey(at) : "", t: timed ? D.timeValue(at) : "", repeat: repeatKey(item.repeat) };
     this._err = "";
@@ -124,8 +125,10 @@ export const sheetMixin = (Base) => class extends Base {
     const b = r && nextDue(d.d, r, D.fromKey(d.d)), c = r && nextDue(b, r, D.fromKey(b));
     return html`<label class="f"><span>${t("repeat")}</span><select class="in" id="gjentas" @change=${(e) => this._set({ repeat: e.target.value, ...(e.target.value && !d.d ? { d: D.dayKey(this._today) } : {}) })}>${[...keys, ...own].map((k) => html`<option value=${k} ?selected=${k === d.repeat}>${t(k ? TASK_RULES[k] || "custom_repeat" : "never")}</option>`)}</select>${r ? html`<small class="mute">${t("repeat_then", { a: day(d.d), b: day(b), c: day(c) })}</small>` : ""}</label>`;
   }
-  _saveTodo() {
-    const dr = this._draft, l = this.model.lists.find((x) => x.entity === dr.entity), f = l.features, data = {}, old = dr.orig?.raw;
+  async _saveTodo() {
+    const dr = this._draft;
+    if (dr.sent) return;
+    const l = this.model.lists.find((x) => x.entity === dr.entity), f = l.features, data = {}, old = dr.orig?.raw;
     // Et @navn skrevet i tittelen teller likt som å velge personen.
     const typed = this._tags.read(dr.summary.trim()), hand = readRepeat(dr.description.trim());
     const w = this._tags.write(typed.text || dr.summary.trim(), hand.text, [...new Set([...dr.who, ...typed.who])], !!(f & 64), this._rule(hand.rule));
@@ -136,18 +139,39 @@ export const sheetMixin = (Base) => class extends Base {
       else if (dr.d) data.due_datetime = `${dr.d} 12:00:00`;
       else if (dr.orig?.due) data[f & 16 ? "due_date" : "due_datetime"] = null;
     }
-    const name = w.title;
-    return this._run(async () => {
-      if (dr.orig) await this._todoCall("update_item", l.entity, { item: dr.orig.uid, ...(name !== old.summary || !Object.keys(data).length ? { rename: name } : {}), ...data });
-      else { await this._todoCall("add_item", l.entity, { item: name, ...data }); this._remember("list", l.entity); }
-    });
+    const name = w.title, o = dr.orig, due = data.due_datetime?.replace(" ", "T") ?? data.due_date ?? null;
+    const item = { ...(o ? { uid: o.uid } : {}), summary: name, ...("description" in data ? { description: data.description } : {}), ...("due_date" in data || "due_datetime" in data ? { due } : {}) };
+    dr.sent = true;
+    if (!o) this._remember("list", l.entity);
+    this._haptic("success");
+    this._closeSheet();
+    const saved = this._save(l, item, () => (o
+      ? this._todoCall("update_item", l.entity, { item: o.uid, ...(name !== old.summary || !Object.keys(data).length ? { rename: name } : {}), ...data })
+      : this._todoCall("add_item", l.entity, { item: name, ...data })));
+    if (!o) this._showNew(l, item);
+    try { await saved; } catch (e) {
+      // Skjemaet kommer tilbake med alt du skrev. Holder du på med noe annet, venter det til du er ferdig.
+      await new Promise((r) => setTimeout(r, 400));
+      dr.sent = false;
+      const text = this._t("not_saved", { t: dr.summary.trim(), e: e?.message || e?.code || String(e) });
+      this._haptic("failure");
+      this._lost.push(() => { this._draft = dr; this._err = text; this._sheet = { type: "todo" }; });
+      if (this._sheet) this._toast(text); else this._lost.shift()();
+    }
+  }
+  /** Går til dagen den nye oppgaven står på, eller sier fra når den ikke synes der du er. */
+  _showNew(l, raw) {
+    const item = this._tags.parse(raw), lists = this._view === "lists", day = raw.due && D.startOfDay(D.parseHaDate(raw.due));
+    const inList = (lists || this._beside) && !this._hidden.has(l.entity) && this._isFor(l.entity, item, this._listLane()), inCal = !lists && day && l.show_in_calendar !== false && !this._hidden.has(l.entity) && this._isFor(l.entity, item, this._lane());
+    if (inCal && this._view !== "month" && day >= this._today) this._go(day);
+    if (!inList && !inCal) this._toast(this._t("added_under", { t: item.summary, n: item.who.length ? this._tags.people.filter((p) => item.who.includes(p.id)).map((p) => p.name).join(", ") : l.name }));
   }
 
   _renderSheet() {
     const s = this._sheet;
     if (!s) return "";
     const r = this[`_sheet_${s.type}`](s);
-    return html`<dagsplan-sheet .label=${r.label} ?tall=${r.tall} @closed=${() => (this._sheet = undefined)}>
+    return html`<dagsplan-sheet .label=${r.label} ?tall=${r.tall} @closed=${() => { this._sheet = undefined; this.updateComplete.then(() => this._lost.shift()?.()); }}>
       <div slot="head" class="sh">${r.head ?? html`<h3>${r.label}</h3><button class="x" aria-label=${this._t("close")} @click=${this._closeSheet}>${svg(I.mdiClose)}</button>`}</div>
       ${this._err && s.type !== "event" ? html`<p class="err" role="alert">${this._err}</p>` : ""}${r.body}</dagsplan-sheet>`;
   }

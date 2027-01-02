@@ -148,6 +148,7 @@ export const styles = css`
   .row .check { margin: 0 -10px 0 -10px; }
   .row > button.grow { padding: 8px 0; min-height: 50px; display: flex; align-items: center; gap: 10px; }
   .beside .row > button.grow { flex-wrap: wrap; row-gap: 0; align-content: center; } .beside .row > button > .grow { flex: 1 1 auto; } /* fristen under når den ikke får plass ved siden av */
+  .wait { animation: wait 0.3s 0.6s both; } @keyframes wait { to { opacity: 0.6; } } /* bare når lagringen tar tid */
   .row .t { line-height: 1.3; overflow-wrap: anywhere; text-wrap: pretty; }
   .row .n2 { font-size: var(--m); color: var(--mute); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   .due { font-size: var(--s); color: var(--mute); white-space: nowrap; } .due .i { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; margin-right: 4px; }

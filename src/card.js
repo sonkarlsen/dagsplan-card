@@ -54,12 +54,15 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     this._open = {};
     this._pending = new Map();
     this._renewed = new Set();
+    this._saving = [];
+    this._lost = [];
     this._hidden = new Set();
     try { this._hidden = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || "[]")); } catch { /* privat modus */ }
     this._pickedDays = 1;
     try { this._pickedDays = Math.min(7, Math.max(1, Number(localStorage.getItem(DAYS_KEY)) || 1)); } catch { /* privat modus */ }
     this._range = { from: D.addMonths(this._today, -1), to: D.addMonths(this._today, 3) };
-    this._store = new Store((what) => {
+    this._store = new Store((what, id) => {
+      if (what === "todo") this._settle(id);
       if (what !== "weather") this._model = this._lanes = undefined;
       this._tick = (this._tick || 0) + 1;
     });
@@ -256,7 +259,9 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     const raw = this._store.todo.get(entity)?.items, { cache, parse } = this._tags;
     if (!raw) return undefined;
     if (cache.get(entity)?.raw !== raw) cache.set(entity, { raw, out: raw.map(parse) });
-    const out = cache.get(entity).out;
+    let out = cache.get(entity).out;
+    // Det som er på vei til Home Assistant står i listen allerede.
+    for (const s of this._saving) if (s.entity === entity) out = s.was ? out.map((i) => (i.uid === s.raw.uid ? parse(s.raw) : i)) : [...out, { ...parse(s.raw), wait: true }];
     // En gjentakende oppgave får ny frist med en gang. Den står som avkrysset på den gamle plassen et øyeblikk.
     return this._pending.size ? out.map((i) => { const p = this._pending.get(i.uid); return p?.uid ? p : i; }) : out;
   }
@@ -361,27 +366,57 @@ export class DagsplanCard extends sheetMixin(LitElement) {
 
   /* ---------- Oppgaver ---------- */
   _todoCall(service, entity, data) { return this._hass.callService("todo", service, data, { entity_id: entity }); }
+  /** Viser oppgaven med en gang, og lagrer den etterpå. Går lagringen galt, tas den bort igjen. Med uid er det en endring. */
+  async _save(list, item, send) {
+    const have = this._store.todo.get(list.entity)?.items || [], old = item.uid && have.find((i) => i.uid === item.uid);
+    const s = { entity: list.entity, raw: { uid: `ny-${(this._nr = (this._nr || 0) + 1)}`, status: "needs_action", ...old, ...item }, was: old && JSON.stringify(old), known: new Set(have.map((i) => i.uid)) };
+    const drop = () => { if (!this._saving.includes(s)) return false; this._saving = this._saving.filter((x) => x !== s); this._redraw(); return true; };
+    this._saving = [...this._saving, s];
+    this._redraw();
+    // Er den alt kommet i listen, ble den lagret, selv om svaret ble borte på veien.
+    try { await send(); } catch (e) { if (drop()) throw e; return; }
+    s.saved = true;
+    this._settle(list.entity);
+    setTimeout(drop, 6e4);
+  }
+  _redraw() { this._model = undefined; this.requestUpdate(); }
+  /** Bytter det vi viste på forhånd med det Home Assistant har lagret. */
+  _settle(entity) {
+    const have = this._store.todo.get(entity)?.items;
+    if (!have || !this._saving.length) return;
+    const norm = (x) => (x || "").trim().toLowerCase(), taken = new Set(), before = this._saving.length;
+    const claim = (s, test) => { const hit = have.find((i) => !s.known.has(i.uid) && !taken.has(i.uid) && test(i)); if (hit) taken.add(hit.uid); return !hit; };
+    const keep = (f) => (this._saving = this._saving.filter((s) => s.entity !== entity || f(s)));
+    keep((s) => { if (!s.was) return claim(s, (i) => norm(i.summary) === norm(s.raw.summary)); const now = have.find((i) => i.uid === s.raw.uid); return !s.saved || (now && JSON.stringify(now) === s.was); });
+    // Noen lister skriver om tittelen. Da er det den nye som ingen andre har gjort krav på.
+    keep((s) => s.was || !s.saved || claim(s, () => true));
+    for (const s of this._saving) if (s.entity === entity) for (const id of taken) s.known.add(id);
+    if (this._saving.length !== before) this._redraw();
+  }
   async _toggle(list, item, quiet) {
+    if (item.wait) return;
     const done = item.status !== "completed", next = done && this._next(list, item);
     if (next && this._pending.has(item.uid)) return;
     this._haptic(done ? "success" : "light");
     if (done) {
       this._pending.set(item.uid, next ? item : true);
-      setTimeout(() => { this._pending.delete(item.uid); this._model = undefined; this.requestUpdate(); }, 900);
-      this._model = undefined;
-      this.requestUpdate();
+      this._redraw();
     }
+    // Står som avkrysset til svaret er kommet, og minst så lenge at du ser det.
+    const seen = new Promise((r) => setTimeout(r, 900)), free = () => seen.then(() => { if (this._pending.delete(item.uid)) this._redraw(); });
     try {
       if (next) {
         await this._todoCall("update_item", list.entity, { item: item.uid, status: "needs_action", ...dueField(next) });
+        free();
         this._toast(this._t("again_toast", { t: item.summary, d: this._f.dayLong(D.parseHaDate(next.replace(" ", "T"))) }), { text: this._t("undo"), action: () => this._todoCall("update_item", list.entity, { item: item.uid, status: "needs_action", ...dueField(item.due) }) });
         return;
       }
       await this._todoCall("update_item", list.entity, { item: item.uid, status: done ? "completed" : "needs_action" });
+      if (done) free();
       if (done && !quiet) this._toast(this._t("done_toast", { t: item.summary }), { text: this._t("undo"), action: () => this._todoCall("update_item", list.entity, { item: item.uid, status: "needs_action" }) });
     } catch (e) {
       this._pending.delete(item.uid);
-      this._model = undefined;
+      this._redraw();
       this._fail(e);
     }
   }
@@ -406,25 +441,31 @@ export class DagsplanCard extends sheetMixin(LitElement) {
       }, 5000);
     }
   }
-  async _addTo(list, typed) {
+  async _addTo(list, typed, again) {
     const { text, who } = this._tags.read(typed.trim()), lane = this._listLane(), note = !!(list.features & 64);
     if (!text) return;
     // Står du hos én person, og listen ikke er dennes, gjelder det du legger til den personen.
     if (!who.length && lane && !this._inLane(list.entity, lane)) who.push(lane);
-    this._typed = { ...this._typed, [list.entity]: "" };
+    if (!again) this._typed = { ...this._typed, [list.entity]: "" };
     const old = (this._items(list.entity) || []).find((i) => i.status === "completed" && !i.repeat && i.summary.toLowerCase() === text.toLowerCase());
     this._haptic("light");
     try {
       if (old && list.features & 4) {
         const w = this._tags.write(old.summary, old.description, who, note);
-        await this._todoCall("update_item", list.entity, { item: old.uid, status: "needs_action", ...(who.length ? (note ? { description: w.note } : { rename: w.title }) : {}) });
+        const on = who.length > 0;
+        await this._save(list, { uid: old.uid, status: "needs_action", ...(on ? (note ? { description: w.note } : { summary: w.title }) : {}) },
+          () => this._todoCall("update_item", list.entity, { item: old.uid, status: "needs_action", ...(on ? (note ? { description: w.note } : { rename: w.title }) : {}) }));
       } else {
         const w = this._tags.write(text, "", who, note);
-        await this._todoCall("add_item", list.entity, { item: w.title, ...(w.note ? { description: w.note } : {}) });
+        const more = w.note ? { description: w.note } : {};
+        await this._save(list, { summary: w.title, ...more }, () => this._todoCall("add_item", list.entity, { item: w.title, ...more }));
       }
     } catch (e) {
-      this._typed = { ...this._typed, [list.entity]: typed };
-      this._fail(e);
+      // Har du begynt på den neste, får den stå i fred.
+      const busy = this._typed[list.entity];
+      if (!busy) this._typed = { ...this._typed, [list.entity]: typed };
+      this._haptic("failure");
+      this._toast(this._t("not_saved", { t: text, e: e?.message || e }), busy ? { text: this._t("retry"), action: () => this._addTo(list, typed, true) } : undefined);
     }
   }
   _toast(message, action) {
@@ -601,7 +642,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
   _repeatText(r) { const k = TASK_RULES[repeatKey(r)]; return k ? this._t(k) : this._t("custom_repeat"); }
   _checkBtn(list, item) {
     const done = item.status === "completed" || this._pending.has(item.uid);
-    return html`<button class="check" role="checkbox" aria-checked=${done} aria-label=${item.summary} @click=${(ev) => { ev.stopPropagation(); this._toggle(list, item); }}><i>${svg(I.mdiCheck)}</i></button>`;
+    return html`<button class="check" role="checkbox" aria-checked=${done} aria-label=${item.summary} ?disabled=${item.wait} @click=${(ev) => { ev.stopPropagation(); this._toggle(list, item); }}><i>${svg(I.mdiCheck)}</i></button>`;
   }
   _dueText(due) {
     const d = D.parseHaDate(due), n = D.daysBetween(this._today, d), time = D.isDateOnly(due) ? "" : ` ${this._f.time(d)}`;
@@ -615,7 +656,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
   }
   _taskItem(e, day) {
     const due = this._dueText(e.todo.due);
-    return html`<div class="ev todo ${this._pending.has(e.todo.uid) ? "done" : ""}" style="--c:${e.list.css}">${this._checkBtn(e.list, e.todo)}
+    return html`<div class="ev todo ${this._pending.has(e.todo.uid) ? "done" : ""} ${e.todo.wait ? "wait" : ""}" style="--c:${e.list.css}">${this._checkBtn(e.list, e.todo)}
       <button class="grow" @click=${() => this._openTodo(e.list, e.todo)}><span class="t">${e.summary}</span>
       ${due.late || !e.allDay || !day ? html`<span class="sub ${due.late ? "late" : ""}">${due.late || !day ? due.text : this._f.time(e.start)}</span>` : ""}</button>${this._whos(e.todo)}</div>`;
   }
@@ -811,7 +852,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
   }
   _row(l, i) {
     const due = i.due && i.status !== "completed" ? this._dueText(i.due) : null;
-    return html`<div class="row ${i.status === "completed" || this._pending.has(i.uid) ? "done" : ""}">${this._checkBtn(l, i)}
+    return html`<div class="row ${i.status === "completed" || this._pending.has(i.uid) ? "done" : ""} ${i.wait ? "wait" : ""}">${this._checkBtn(l, i)}
       <button class="grow" @click=${() => this._openTodo(l, i)}><span class="grow"><span class="t">${i.summary}</span>${i.description ? html`<span class="n2">${i.description}</span>` : ""}</span>${this._whos(i)}${due ? html`<span class="due ${due.late ? "late" : ""}">${i.repeat ? html`${svg(I.mdiRepeat)}<span class="vh">${this._repeatText(i.repeat)}. </span>` : ""}${due.text}</span>` : ""}</button></div>`;
   }
 }
