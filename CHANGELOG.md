@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+
+- Calendar events can repeat every other week.
+
 ## 1.4.0
 
 - Arrows in Day, Week and Month take you back and forward with a mouse, and on tablets. In Day they move by as many days as you have chosen to show.

@@ -1,6 +1,6 @@
 {
   "name": "dagsplan-card",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Calendars and to-do lists on one page in Home Assistant, made for phones.",
   "private": true,
   "type": "module",
