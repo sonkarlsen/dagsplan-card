@@ -48,7 +48,8 @@ export const styles = css`
   .tod span { width: 24px; height: 24px; border: 2px solid currentColor; border-top-width: 6px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
   /* På brede skjermer står måneden, fanene og knappene på én linje. */
   .top { display: contents; } .wide .top { display: flex; align-items: center; padding: 6px 8px 0 16px; flex: none; }
-  .wide .tools { display: contents; } .wide .tools h2 { flex: none; min-width: 140px; } .wide .tools button { order: 3; }
+  .nav { display: flex; flex: none; } .tools .nav button { width: 40px; border-radius: 50%; } .tools .nav button:disabled { opacity: .3; }
+  .wide .tools { display: contents; } .wide .tools h2 { flex: none; min-width: 140px; } .wide .tools > button { order: 3; }
   .wide .tabs { order: 2; flex: 1; justify-content: center; padding: 0 8px; } .wide .tabs button { flex: none; padding: 0 16px; }
   .under { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 10px 0; flex: none; }
   .days { display: flex; border-radius: 14px; background: var(--soft); padding: 3px; margin-bottom: 8px; }
