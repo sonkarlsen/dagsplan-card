@@ -3,6 +3,7 @@ import * as D from "./date.js";
 import * as L from "./layout.js";
 import * as I from "./icons.js";
 import { svg } from "./icons.js";
+import { readSubs } from "./subs.js";
 import { anchored, fromKeyed, nextDue, readRepeat, repeatKey, TASK_RULES } from "./repeat.js";
 
 const RULES = { daily: "FREQ=DAILY", weekly: "FREQ=WEEKLY", biweekly: "FREQ=WEEKLY;INTERVAL=2", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
@@ -67,14 +68,14 @@ export const sheetMixin = (Base) => class extends Base {
   _newTodo() {
     const own = this.lanes.find((l) => l.id === this._lane()), all = this.model.lists.filter((l) => l.features & 1), mine = own ? all.filter((l) => own.ids.has(l.entity)) : [], can = mine.length ? mine : all, last = this._remember("list");
     const entity = (can.find((c) => c.entity === last) || can[0])?.entity;
-    this._draft = { entity, summary: "", description: "", who: own && !own.auto && !own.always && entity && !this._inLane(entity, own.id) ? [own.id] : [], d: this._view === "lists" || +this._sel === +this._today ? "" : D.dayKey(this._sel), t: "", repeat: "" };
+    this._draft = { entity, summary: "", description: "", who: own && !own.auto && !own.always && entity && !this._inLane(entity, own.id) ? [own.id] : [], d: this._view === "lists" || +this._sel === +this._today ? "" : D.dayKey(this._sel), t: "", repeat: "", subs: [], sub: "" };
     this._err = "";
     this._sheet = { type: "todo" };
   }
   _openTodo(list, item) {
     if (item.wait) return this._toast(this._t("saving", { t: item.summary }));
     const timed = item.due && !D.isDateOnly(item.due), at = item.due ? D.parseHaDate(item.due) : null;
-    this._draft = { orig: item, entity: list.entity, summary: item.summary, description: item.description || "", who: [...item.who], d: at ? D.dayKey(at) : "", t: timed ? D.timeValue(at) : "", repeat: repeatKey(item.repeat) };
+    this._draft = { orig: item, entity: list.entity, summary: item.summary, description: item.description || "", who: [...item.who], d: at ? D.dayKey(at) : "", t: timed ? D.timeValue(at) : "", repeat: repeatKey(item.repeat), subs: item.subs.map((s) => ({ ...s })), sub: "" };
     this._err = "";
     this._sheet = { type: "todo" };
   }
@@ -130,13 +131,22 @@ export const sheetMixin = (Base) => class extends Base {
     const b = r && nextDue(d.d, r, D.fromKey(d.d)), c = r && nextDue(b, r, D.fromKey(b));
     return html`<label class="f"><span>${t("repeat")}</span><select class="in" id="gjentas" @change=${(e) => this._set({ repeat: e.target.value, ...(e.target.value && !d.d ? { d: D.dayKey(this._today) } : {}) })}>${[...keys, ...own].map((k) => html`<option value=${k} ?selected=${k === d.repeat}>${t(k ? TASK_RULES[k] || "custom_repeat" : "never")}</option>`)}</select>${r ? html`<small class="mute">${t("repeat_then", { a: day(d.d), b: day(b), c: day(c) })}</small>` : ""}</label>`;
   }
+  /** Punktene under oppgaven. Limer du inn flere linjer, blir hver av dem et punkt. */
+  _subsField(f, can) {
+    const t = this._t, d = this._draft;
+    if (!(f & 64) || (!can && !d.subs.length)) return "";
+    const put = (i, s) => this._set({ subs: d.subs.map((x, n) => (n === i ? { ...x, ...s } : x)) });
+    const add = (text) => { const now = text.split("\n").map((x) => x.replace(/^\s*(?:[-*+•]|\d+[.)])\s+(?:\[[ xX]\]\s*)?/, "").trim()).filter(Boolean); this._set({ subs: [...d.subs, ...now.map((x) => ({ t: x, done: false }))], sub: "" }); };
+    return html`<div class="f"><span>${t("subs")}</span>${d.subs.map((s, i) => html`<div class="subf"><button type="button" class="pt" role="checkbox" aria-checked=${s.done} aria-label=${s.t} ?disabled=${!can} @click=${() => put(i, { done: !s.done })}><i>${svg(I.mdiCheck)}</i></button><input class="in" .value=${s.t} ?disabled=${!can} aria-label="${t("subs")} ${i + 1}" autocomplete="off" enterkeyhint="done" @input=${(e) => put(i, { t: e.target.value })} @keydown=${(e) => e.key === "Enter" && e.target.blur()} />${can ? html`<button type="button" aria-label=${t("sub_del", { t: s.t })} @click=${() => this._set({ subs: d.subs.filter((_, n) => n !== i) })}>${svg(I.mdiMinusCircleOutline)}</button>` : ""}</div>`)}
+      ${can ? html`<div class="subf"><input class="in" id="delny" .value=${d.sub} placeholder=${t("sub_add")} aria-label=${t("sub_add")} autocomplete="off" enterkeyhint="next" @input=${(e) => this._set({ sub: e.target.value })} @keydown=${(e) => { if (e.key === "Enter" && d.sub.trim()) { e.preventDefault(); add(d.sub); } }} @paste=${(e) => { const x = e.clipboardData?.getData("text") || ""; if (/\n\s*\S/.test(x)) { e.preventDefault(); add(`${d.sub}${x}`); } }} /><button type="button" aria-label=${t("add")} ?disabled=${!d.sub.trim()} @click=${() => { add(d.sub); this.renderRoot.querySelector("#delny")?.focus(); }}>${svg(I.mdiPlus)}</button></div>` : ""}</div>`;
+  }
   async _saveTodo() {
     const dr = this._draft;
     if (dr.sent) return;
     const l = this.model.lists.find((x) => x.entity === dr.entity), f = l.features, data = {}, old = dr.orig?.raw;
     // Et @navn skrevet i tittelen teller likt som å velge personen.
-    const typed = this._tags.read(dr.summary.trim()), hand = readRepeat(dr.description.trim());
-    const w = this._tags.write(typed.text || dr.summary.trim(), hand.text, [...new Set([...dr.who, ...typed.who])], !!(f & 64), this._rule(hand.rule));
+    const typed = this._tags.read(dr.summary.trim()), hand = readRepeat(dr.description.trim()), more = readSubs(hand.text);
+    const w = this._tags.write(typed.text || dr.summary.trim(), more.text, [...new Set([...dr.who, ...typed.who])], !!(f & 64), this._rule(hand.rule), [...dr.subs, ...more.subs, { t: dr.sub, done: false }]);
     if (f & 64 && (w.note || old?.description)) data.description = w.note;
     if (f & 48) {
       if (dr.d && dr.t && f & 32) data.due_datetime = `${dr.d} ${dr.t}:00`;
@@ -244,6 +254,7 @@ export const sheetMixin = (Base) => class extends Base {
         ${can && this._tags.people.length ? html`<div class="f"><span>${t("who")}</span><div class="pick">${this._tags.people.map((p) => { const on = d.who.includes(p.id); return html`<button type="button" class="p" aria-pressed=${on} style="--c:${p.css}" @click=${() => this._set({ who: on ? d.who.filter((x) => x !== p.id) : [...d.who, p.id] })}>${this._face(p, "sm")}<span class="cut">${p.name}</span></button>`; })}</div>${d.who.length ? "" : html`<small class="mute">${t("who_none")}</small>`}</div>` : ""}
         ${f & 48 ? html`<div class="f"><span>${t("due")}</span><div class="two ${d.d && f & 32 ? "" : "one"}"><input class="in" type="date" aria-label=${t("due")} .value=${d.d} @change=${(e) => this._set({ d: e.target.value, ...(e.target.value ? {} : { repeat: "" }) })} />${d.d && f & 32 ? html`<input class="in" type="time" aria-label=${t("clock")} .value=${d.t} @change=${(e) => this._set({ t: e.target.value })} />` : ""}</div>
           <div class="pick" style="margin-top:8px">${[["due_today", 0], ["due_tomorrow", 1]].map(([k, n]) => { const v = D.dayKey(D.addDays(this._today, n)); return html`<button style="--c:var(--primary-color)" aria-pressed=${d.d === v} @click=${() => this._set({ d: v })}>${t(k)}</button>`; })}${d.d ? html`<button style="--c:var(--disabled-color)" @click=${() => this._set({ d: "", t: "", repeat: "" })}>${t("no_due")}</button>` : ""}</div></div>` : ""}
+        ${this._subsField(f, can)}
         ${can ? this._repeatField(f) : ""}
         ${f & 64 ? html`<label class="f"><span>${t("notes")}</span><textarea class="in" .value=${d.description} @input=${(e) => this._set({ description: e.target.value })}></textarea></label>` : ""}
         ${d.orig && f & 2 && can ? html`<div class="btns"><button class="btn bad" @click=${() => this._confirm(t("delete_todo_q"), t("delete"), () => this._todoCall("remove_item", d.entity, { item: [d.orig.uid] }))}>${svg(I.mdiTrashCanOutline)}${t("delete")}</button></div>` : ""}`,
@@ -270,7 +281,7 @@ export const sheetMixin = (Base) => class extends Base {
     const t = this._t, q = (this._q || "").trim().toLowerCase(), has = (...s) => s.some((x) => x && x.toLowerCase().includes(q)), today = this._today;
     const ev = q ? this._modelFor("").events.filter((e) => has(e.summary, e.location, e.description)) : [];
     const hits = [...ev.filter((e) => e.end >= today), ...ev.filter((e) => e.end < today).reverse()].slice(0, 40);
-    const todos = q ? this.model.lists.flatMap((list) => (this._items(list.entity) || []).filter((i) => i.status === "needs_action" && has(i.summary, i.description)).map((i) => ({ list, i }))) : [];
+    const todos = q ? this.model.lists.flatMap((list) => (this._items(list.entity) || []).filter((i) => i.status === "needs_action" && has(i.summary, i.description, ...i.subs.map((s) => s.t))).map((i) => ({ list, i }))) : [];
     return { label: t("search"), tall: true, body: html`<label class="f"><input class="in" type="search" .value=${this._q || ""} placeholder=${t("search_hint")} aria-label=${t("search_hint")} autocomplete="off" @input=${(e) => { this._q = e.target.value; this.requestUpdate(); }} /></label>
       ${q && !hits.length && !todos.length ? html`<p class="mute">${t("no_hits")}</p>` : ""}
       <div class="hits">${todos.map(({ list, i }) => html`<div class="ev todo" style="--c:${list.css}">${this._checkBtn(list, i)}<button class="grow" @click=${() => this._openTodo(list, i)}><span class="t">${i.summary}</span><span class="sub">${list.name}</span></button>${this._whos(i)}</div>`)}${hits.map((e) => this._item(e, null, { date: true, names: true }))}</div>` };

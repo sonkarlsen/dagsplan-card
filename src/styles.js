@@ -149,6 +149,15 @@ export const styles = css`
   .row .check { margin: 0 -10px 0 -10px; }
   .row > button.grow { padding: 8px 0; min-height: 50px; display: flex; align-items: center; gap: 10px; }
   .beside .row > button.grow { flex-wrap: wrap; row-gap: 0; align-content: center; } .beside .row > button > .grow { flex: 1 1 auto; } /* fristen under når den ikke får plass ved siden av */
+  /* Deloppgaver */
+  .row, .ev.todo { flex-wrap: wrap; }
+  .prog { display: flex; align-items: center; gap: 2px; height: 44px; margin: -8px -8px -8px 0; padding: 0 6px 0 8px; flex: none; font-size: var(--m); color: var(--mute); font-variant-numeric: tabular-nums; } .prog.all { color: var(--ink); font-weight: 500; }
+  .prog .i { width: 20px; height: 20px; transition: transform .2s; } .prog[aria-expanded="true"] .i { transform: rotate(180deg); }
+  .subs { flex: 0 0 100%; min-width: 0; padding-left: 36px; } .row .subs { padding: 0 0 8px 34px; }
+  .pt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 4px 0; text-align: left; } .pt span { flex: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+  .pt i { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--c); display: grid; place-items: center; flex: none; color: transparent; } .pt .i { width: 14px; height: 14px; }
+  .pt[aria-checked="true"] i { background: var(--c); color: var(--bg); } .pt[aria-checked="true"] span { color: var(--mute); text-decoration: line-through; }
+  .subf { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; } .subf .in { flex: 1; min-width: 0; } .subf button { width: 44px; height: 44px; display: grid; place-items: center; flex: none; color: var(--mute); } .subf .pt { width: 36px; } .subf .pt i { --c: var(--primary-color); }
   .wait { animation: wait 0.3s 0.6s both; } @keyframes wait { to { opacity: 0.6; } } /* bare når lagringen tar tid */
   .row .t { line-height: 1.3; overflow-wrap: anywhere; text-wrap: pretty; }
   .row .n2 { font-size: var(--m); color: var(--mute); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }

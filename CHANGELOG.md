@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Tasks can have subtasks that you check off one by one, in the lists and in the calendar. The task shows how many are done.
+- Paste several lines in the subtask field to add one for each.
+- When a repeating task gets its next due date, its subtasks start unchecked.
+
 ## 1.5.0
 
 - Calendar events can repeat every other week.

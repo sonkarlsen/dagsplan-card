@@ -1,5 +1,5 @@
 export {
-  mdiPlus, mdiCheck, mdiChevronDown, mdiChevronLeft, mdiChevronRight, mdiCalendarMonthOutline, mdiCalendarTodayOutline, mdiCalendarWeekOutline, mdiFormatListChecks, mdiClockOutline,
+  mdiPlus, mdiCheck, mdiChevronDown, mdiMinusCircleOutline, mdiChevronLeft, mdiChevronRight, mdiCalendarMonthOutline, mdiCalendarTodayOutline, mdiCalendarWeekOutline, mdiFormatListChecks, mdiClockOutline,
   mdiMapMarkerOutline, mdiClose, mdiPencilOutline, mdiTrashCanOutline, mdiRepeat, mdiTextLong, mdiCalendarBlankOutline,
   mdiAlertCircleOutline, mdiArrowTopRight, mdiArrowUp, mdiArrowDown, mdiHistory, mdiCalendarClockOutline, mdiEyeOffOutline, mdiMagnify, mdiAccountGroupOutline, mdiAccountOutline, mdiTuneVariant, mdiCheckboxMarkedCircleOutline,
 } from "@mdi/js";
