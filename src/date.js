@@ -73,6 +73,7 @@ export function formatters(locale) {
     month: (d) => cap(fmt(lang, { month: "long" }).format(d)),
     monthYear: (d) => cap(fmt(lang, { month: "long", year: "numeric" }).format(d)),
     dayMonth: (d) => fmt(lang, { day: "numeric", month: "short" }).format(d),
+    dayLong: (d) => fmt(lang, { weekday: "long", day: "numeric", month: "long" }).format(d),
     full: (d) => cap(fmt(lang, { weekday: "long", day: "numeric", month: "long" }).format(d)),
   };
 }

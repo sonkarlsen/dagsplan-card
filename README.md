@@ -17,6 +17,7 @@ A Home Assistant card for calendars and to-do lists, made for phones and at home
 - **Follows the logged-in user.** Agenda opens on the person who is logged in. You choose which other tabs should do the same.
 - **Tasks for a person.** Give a whole list to a lane, or a single task to one or more people.
 - **Add, change and delete** events and tasks from the card, including repeating events, where the calendar or list allows it. See [Changing events](#changing-events).
+- **Repeating tasks.** Every day, week, other week, month or year. See [Repeating tasks](#repeating-tasks).
 - **Search, weather, overdue tasks** and suggestions for things you have had on the list before.
 - **Works under a navbar.** The card runs down behind a bar such as [Navbar Card](https://github.com/joseluis9595/lovelace-navbar-card), and the content stops above it.
 - Norwegian and English.
@@ -58,6 +59,16 @@ An event shown once, but found in several calendars, is changed and deleted in a
 ### Tasks for a person
 
 Open a task and choose under **Who**, or type `@Name` when you add it. Home Assistant has no field for this, so the card saves `@Name` in the task's notes, or in the title when the list has no notes. The name is therefore visible if you open the list in another app.
+
+### Repeating tasks
+
+Open a task and choose under **Repeats**. When you check it off, the same task gets its next due date, and keeps its notes and people. It does not go to *Completed*.
+
+- The next date is counted from the due date, not from the day you did it. A task for every other Thursday stays on those Thursdays, whether it is done early or late. Rounds that have passed are skipped.
+- Two tasks in a list can have the same name and different dates.
+- If a task is checked off somewhere else, such as in Home Assistant's own list or by voice, the card gives it a new date after five seconds. This happens the next time someone has the card open, and requires that the completed task hasn't been removed from the list.
+
+The list must support due dates and notes, as Local to-do does. Home Assistant has no field for repeating, so the card saves the rule as a line in the notes, such as `🔁 every 2 weeks`. You can write the line yourself, for instance from an automation: `🔁 every day`, `🔁 every 3 weeks`, `🔁 every month`. The task needs a due date to count from.
 
 ## Example
 

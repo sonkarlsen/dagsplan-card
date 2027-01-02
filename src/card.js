@@ -9,6 +9,7 @@ import { translator } from "./text.js";
 import { normalizeConfig, cssColor, PALETTE } from "./config.js";
 import { Store } from "./store.js";
 import { tagger } from "./assign.js";
+import { nextDue, dueField, repeatKey, TASK_RULES } from "./repeat.js";
 import { fit, ruler } from "./fit.js";
 import { styles } from "./styles.js";
 import { sheetMixin } from "./sheets.js";
@@ -52,6 +53,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     this._typed = {};
     this._open = {};
     this._pending = new Map();
+    this._renewed = new Set();
     this._hidden = new Set();
     try { this._hidden = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || "[]")); } catch { /* privat modus */ }
     this._pickedDays = 1;
@@ -254,7 +256,9 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     const raw = this._store.todo.get(entity)?.items, { cache, parse } = this._tags;
     if (!raw) return undefined;
     if (cache.get(entity)?.raw !== raw) cache.set(entity, { raw, out: raw.map(parse) });
-    return cache.get(entity).out;
+    const out = cache.get(entity).out;
+    // En gjentakende oppgave får ny frist med en gang. Den står som avkrysset på den gamle plassen et øyeblikk.
+    return this._pending.size ? out.map((i) => { const p = this._pending.get(i.uid); return p?.uid ? p : i; }) : out;
   }
   _isFor(entity, item, id) { return !id || (item.who.length ? item.who.includes(id) : this._inLane(entity, id)); }
   _itemsFor(entity, id) { return (this._items(entity) || []).filter((i) => this._isFor(entity, i, id)); }
@@ -358,15 +362,21 @@ export class DagsplanCard extends sheetMixin(LitElement) {
   /* ---------- Oppgaver ---------- */
   _todoCall(service, entity, data) { return this._hass.callService("todo", service, data, { entity_id: entity }); }
   async _toggle(list, item, quiet) {
-    const done = item.status !== "completed";
+    const done = item.status !== "completed", next = done && this._next(list, item);
+    if (next && this._pending.has(item.uid)) return;
     this._haptic(done ? "success" : "light");
     if (done) {
-      this._pending.set(item.uid, true);
+      this._pending.set(item.uid, next ? item : true);
       setTimeout(() => { this._pending.delete(item.uid); this._model = undefined; this.requestUpdate(); }, 900);
       this._model = undefined;
       this.requestUpdate();
     }
     try {
+      if (next) {
+        await this._todoCall("update_item", list.entity, { item: item.uid, status: "needs_action", ...dueField(next) });
+        this._toast(this._t("again_toast", { t: item.summary, d: this._f.dayLong(D.parseHaDate(next.replace(" ", "T"))) }), { text: this._t("undo"), action: () => this._todoCall("update_item", list.entity, { item: item.uid, status: "needs_action", ...dueField(item.due) }) });
+        return;
+      }
       await this._todoCall("update_item", list.entity, { item: item.uid, status: done ? "completed" : "needs_action" });
       if (done && !quiet) this._toast(this._t("done_toast", { t: item.summary }), { text: this._t("undo"), action: () => this._todoCall("update_item", list.entity, { item: item.uid, status: "needs_action" }) });
     } catch (e) {
@@ -375,13 +385,34 @@ export class DagsplanCard extends sheetMixin(LitElement) {
       this._fail(e);
     }
   }
+  /** Neste frist for en oppgave som gjentas, ellers null. */
+  _next(list, item) { return item.repeat && item.due && list.features & 4 && list.features & 48 ? nextDue(item.due, item.repeat) : null; }
+  /**
+   * Oppgaver som er krysset av et annet sted, i den vanlige listen eller med stemmen, får også ny frist.
+   * Alle enheter regner ut det samme og endrer den samme oppgaven, så det gjør ingenting om flere gjør det.
+   */
+  _renew() {
+    if (!this._config?.allow_edit || this.preview) return;
+    for (const list of this._sources("todo")) for (const i of this._items(list.entity) || []) {
+      const key = `${i.uid}|${i.due}`;
+      if (i.status !== "completed" || this._renewed.has(key) || !this._next(list, i)) continue;
+      this._renewed.add(key);
+      // Litt tid til å angre en feil avkryssing der den ble gjort.
+      setTimeout(async () => {
+        this._renewed.delete(key);
+        const now = this.isConnected && (this._items(list.entity) || []).find((x) => x.uid === i.uid), next = now && now.status === "completed" && now.due === i.due && this._next(list, now);
+        if (!next) return;
+        try { await this._todoCall("update_item", list.entity, { item: i.uid, status: "needs_action", ...dueField(next) }); } catch { this._renewed.add(key); }
+      }, 5000);
+    }
+  }
   async _addTo(list, typed) {
     const { text, who } = this._tags.read(typed.trim()), lane = this._listLane(), note = !!(list.features & 64);
     if (!text) return;
     // Står du hos én person, og listen ikke er dennes, gjelder det du legger til den personen.
     if (!who.length && lane && !this._inLane(list.entity, lane)) who.push(lane);
     this._typed = { ...this._typed, [list.entity]: "" };
-    const old = (this._items(list.entity) || []).find((i) => i.status === "completed" && i.summary.toLowerCase() === text.toLowerCase());
+    const old = (this._items(list.entity) || []).find((i) => i.status === "completed" && !i.repeat && i.summary.toLowerCase() === text.toLowerCase());
     this._haptic("light");
     try {
       if (old && list.features & 4) {
@@ -423,6 +454,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
 
   updated(ch) {
     this._type();
+    if (this._hass) this._renew();
     if (ch.has("_config") || ch.has("preview")) this._measure();
     if (this._view === "agenda" && this._config && this._hass) {
       const sc = this.renderRoot.querySelector(".agenda");
@@ -566,6 +598,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
         ${live && !banner && cfg.show_progress ? html`<span class="bar" style="display:block"><i style="width:${((now - e.start) / (e.end - e.start)) * 100}%"></i></span>` : ""}
       </span>${opts.date && banner ? html`<span class="side">${this._f.dayMonth(e.start)}</span>` : side ? html`<span class="side">${side}</span>` : ""}</button>`;
   }
+  _repeatText(r) { const k = TASK_RULES[repeatKey(r)]; return k ? this._t(k) : this._t("custom_repeat"); }
   _checkBtn(list, item) {
     const done = item.status === "completed" || this._pending.has(item.uid);
     return html`<button class="check" role="checkbox" aria-checked=${done} aria-label=${item.summary} @click=${(ev) => { ev.stopPropagation(); this._toggle(list, item); }}><i>${svg(I.mdiCheck)}</i></button>`;
@@ -757,7 +790,7 @@ export class DagsplanCard extends sheetMixin(LitElement) {
     if (cfg.todo_sort === "alpha") open.sort((a, b) => a.summary.localeCompare(b.summary, this._f.lang));
     if (cfg.todo_sort === "due") open.sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
     const q = typed.trim().toLowerCase();
-    const hits = q && cfg.show_suggestions && l.features & 4 ? done.filter((i) => i.summary.toLowerCase().includes(q)).sort((a, b) => b.summary.toLowerCase().startsWith(q) - a.summary.toLowerCase().startsWith(q)).slice(0, 8) : [];
+    const hits = q && cfg.show_suggestions && l.features & 4 ? done.filter((i) => !i.repeat && i.summary.toLowerCase().includes(q)).sort((a, b) => b.summary.toLowerCase().startsWith(q) - a.summary.toLowerCase().startsWith(q)).slice(0, 8) : [];
     // Skriver du @, foreslås navnene.
     const at = typed.match(/(^|\s)@([\p{L}\p{N}]*)$/u), names = at ? this._tags.people.filter((x) => x.name.toLowerCase().startsWith(at[2].toLowerCase()) && x.name.toLowerCase() !== at[2].toLowerCase()) : [];
     const canAdd = l.features & 1 && cfg.allow_edit, showDone = this._open[l.entity], max = this._open[`${l.entity}#`] || 30;
@@ -779,6 +812,6 @@ export class DagsplanCard extends sheetMixin(LitElement) {
   _row(l, i) {
     const due = i.due && i.status !== "completed" ? this._dueText(i.due) : null;
     return html`<div class="row ${i.status === "completed" || this._pending.has(i.uid) ? "done" : ""}">${this._checkBtn(l, i)}
-      <button class="grow" @click=${() => this._openTodo(l, i)}><span class="grow"><span class="t">${i.summary}</span>${i.description ? html`<span class="n2">${i.description}</span>` : ""}</span>${this._whos(i)}${due ? html`<span class="due ${due.late ? "late" : ""}">${due.text}</span>` : ""}</button></div>`;
+      <button class="grow" @click=${() => this._openTodo(l, i)}><span class="grow"><span class="t">${i.summary}</span>${i.description ? html`<span class="n2">${i.description}</span>` : ""}</span>${this._whos(i)}${due ? html`<span class="due ${due.late ? "late" : ""}">${i.repeat ? html`${svg(I.mdiRepeat)}<span class="vh">${this._repeatText(i.repeat)}. </span>` : ""}${due.text}</span>` : ""}</button></div>`;
   }
 }

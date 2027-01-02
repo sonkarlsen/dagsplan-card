@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- Tasks can repeat every day, week, other week, month or year. Checking one off gives it the next due date, counted from the previous one, and keeps its notes and people.
+- Works also when the task is checked off outside the card, the next time the card is open.
+
 ## 1.2.0
 
 - Day, Week, Month and Lists are icons in the toolbar. Agenda is still text.

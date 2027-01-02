@@ -3,6 +3,7 @@ import * as D from "./date.js";
 import * as L from "./layout.js";
 import * as I from "./icons.js";
 import { svg } from "./icons.js";
+import { anchored, fromKeyed, nextDue, readRepeat, repeatKey, TASK_RULES } from "./repeat.js";
 
 const RULES = { daily: "FREQ=DAILY", weekly: "FREQ=WEEKLY", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
 
@@ -61,13 +62,13 @@ export const sheetMixin = (Base) => class extends Base {
   _newTodo() {
     const own = this.lanes.find((l) => l.id === this._lane()), all = this.model.lists.filter((l) => l.features & 1), mine = own ? all.filter((l) => own.ids.has(l.entity)) : [], can = mine.length ? mine : all, last = this._remember("list");
     const entity = (can.find((c) => c.entity === last) || can[0])?.entity;
-    this._draft = { entity, summary: "", description: "", who: own && !own.auto && !own.always && entity && !this._inLane(entity, own.id) ? [own.id] : [], d: this._view === "lists" || +this._sel === +this._today ? "" : D.dayKey(this._sel), t: "" };
+    this._draft = { entity, summary: "", description: "", who: own && !own.auto && !own.always && entity && !this._inLane(entity, own.id) ? [own.id] : [], d: this._view === "lists" || +this._sel === +this._today ? "" : D.dayKey(this._sel), t: "", repeat: "" };
     this._err = "";
     this._sheet = { type: "todo" };
   }
   _openTodo(list, item) {
     const timed = item.due && !D.isDateOnly(item.due), at = item.due ? D.parseHaDate(item.due) : null;
-    this._draft = { orig: item, entity: list.entity, summary: item.summary, description: item.description || "", who: [...item.who], d: at ? D.dayKey(at) : "", t: timed ? D.timeValue(at) : "" };
+    this._draft = { orig: item, entity: list.entity, summary: item.summary, description: item.description || "", who: [...item.who], d: at ? D.dayKey(at) : "", t: timed ? D.timeValue(at) : "", repeat: repeatKey(item.repeat) };
     this._err = "";
     this._sheet = { type: "todo" };
   }
@@ -109,10 +110,25 @@ export const sheetMixin = (Base) => class extends Base {
   _deleteEvent(e, range) {
     return this._run(() => this._onCopies(this._copies(e, 2), { type: "calendar/event/delete" }, range));
   }
+  /** Regelen slik den skal lagres. Uten frist er det ingenting å regne fra. */
+  _rule(hand) {
+    const dr = this._draft, o = dr.orig, r = fromKeyed(dr.repeat) || hand;
+    if (!r || !dr.d) return null;
+    const same = o?.repeat && o.due && repeatKey(o.repeat) === repeatKey(r) && D.dayKey(D.parseHaDate(o.due)) === dr.d;
+    return same ? o.repeat : anchored(r, D.fromKey(dr.d));
+  }
+  _repeatField(f) {
+    if (!(f & 64) || !(f & 48)) return "";
+    const t = this._t, d = this._draft, r = this._rule(), day = (k) => this._f.dayLong(D.fromKey(k));
+    const keys = ["", ...Object.keys(TASK_RULES)], own = d.repeat && !keys.includes(d.repeat) ? [d.repeat] : [];
+    const b = r && nextDue(d.d, r, D.fromKey(d.d)), c = r && nextDue(b, r, D.fromKey(b));
+    return html`<label class="f"><span>${t("repeat")}</span><select class="in" id="gjentas" @change=${(e) => this._set({ repeat: e.target.value, ...(e.target.value && !d.d ? { d: D.dayKey(this._today) } : {}) })}>${[...keys, ...own].map((k) => html`<option value=${k} ?selected=${k === d.repeat}>${t(k ? TASK_RULES[k] || "custom_repeat" : "never")}</option>`)}</select>${r ? html`<small class="mute">${t("repeat_then", { a: day(d.d), b: day(b), c: day(c) })}</small>` : ""}</label>`;
+  }
   _saveTodo() {
     const dr = this._draft, l = this.model.lists.find((x) => x.entity === dr.entity), f = l.features, data = {}, old = dr.orig?.raw;
     // Et @navn skrevet i tittelen teller likt som å velge personen.
-    const typed = this._tags.read(dr.summary.trim()), w = this._tags.write(typed.text || dr.summary.trim(), dr.description.trim(), [...new Set([...dr.who, ...typed.who])], !!(f & 64));
+    const typed = this._tags.read(dr.summary.trim()), hand = readRepeat(dr.description.trim());
+    const w = this._tags.write(typed.text || dr.summary.trim(), hand.text, [...new Set([...dr.who, ...typed.who])], !!(f & 64), this._rule(hand.rule));
     if (f & 64 && (w.note || old?.description)) data.description = w.note;
     if (f & 48) {
       if (dr.d && dr.t && f & 32) data.due_datetime = `${dr.d} ${dr.t}:00`;
@@ -197,8 +213,9 @@ export const sheetMixin = (Base) => class extends Base {
         <label class="f"><input class="in" id="tittel" .value=${d.summary} ?disabled=${!can} placeholder=${t("title")} aria-label=${t("title")} autocomplete="off" enterkeyhint="done" @input=${(e) => this._set({ summary: e.target.value })} @keydown=${(e) => e.key === "Enter" && d.summary.trim() && this._saveTodo()} /></label>
         ${d.orig ? "" : html`<div class="f"><span>${t("which_list")}</span>${this._pick(lists, d.entity, (entity) => this._set({ entity }))}</div>`}
         ${can && this._tags.people.length ? html`<div class="f"><span>${t("who")}</span><div class="pick">${this._tags.people.map((p) => { const on = d.who.includes(p.id); return html`<button type="button" class="p" aria-pressed=${on} style="--c:${p.css}" @click=${() => this._set({ who: on ? d.who.filter((x) => x !== p.id) : [...d.who, p.id] })}>${this._face(p, "sm")}<span class="cut">${p.name}</span></button>`; })}</div>${d.who.length ? "" : html`<small class="mute">${t("who_none")}</small>`}</div>` : ""}
-        ${f & 48 ? html`<div class="f"><span>${t("due")}</span><div class="two ${d.d && f & 32 ? "" : "one"}"><input class="in" type="date" aria-label=${t("due")} .value=${d.d} @change=${(e) => this._set({ d: e.target.value })} />${d.d && f & 32 ? html`<input class="in" type="time" aria-label=${t("clock")} .value=${d.t} @change=${(e) => this._set({ t: e.target.value })} />` : ""}</div>
-          <div class="pick" style="margin-top:8px">${[["due_today", 0], ["due_tomorrow", 1]].map(([k, n]) => { const v = D.dayKey(D.addDays(this._today, n)); return html`<button style="--c:var(--primary-color)" aria-pressed=${d.d === v} @click=${() => this._set({ d: v })}>${t(k)}</button>`; })}${d.d ? html`<button style="--c:var(--disabled-color)" @click=${() => this._set({ d: "", t: "" })}>${t("no_due")}</button>` : ""}</div></div>` : ""}
+        ${f & 48 ? html`<div class="f"><span>${t("due")}</span><div class="two ${d.d && f & 32 ? "" : "one"}"><input class="in" type="date" aria-label=${t("due")} .value=${d.d} @change=${(e) => this._set({ d: e.target.value, ...(e.target.value ? {} : { repeat: "" }) })} />${d.d && f & 32 ? html`<input class="in" type="time" aria-label=${t("clock")} .value=${d.t} @change=${(e) => this._set({ t: e.target.value })} />` : ""}</div>
+          <div class="pick" style="margin-top:8px">${[["due_today", 0], ["due_tomorrow", 1]].map(([k, n]) => { const v = D.dayKey(D.addDays(this._today, n)); return html`<button style="--c:var(--primary-color)" aria-pressed=${d.d === v} @click=${() => this._set({ d: v })}>${t(k)}</button>`; })}${d.d ? html`<button style="--c:var(--disabled-color)" @click=${() => this._set({ d: "", t: "", repeat: "" })}>${t("no_due")}</button>` : ""}</div></div>` : ""}
+        ${can ? this._repeatField(f) : ""}
         ${f & 64 ? html`<label class="f"><span>${t("notes")}</span><textarea class="in" .value=${d.description} @input=${(e) => this._set({ description: e.target.value })}></textarea></label>` : ""}
         ${d.orig && f & 2 && can ? html`<div class="btns"><button class="btn bad" @click=${() => this._confirm(t("delete_todo_q"), t("delete"), () => this._todoCall("remove_item", d.entity, { item: [d.orig.uid] }))}>${svg(I.mdiTrashCanOutline)}${t("delete")}</button></div>` : ""}`,
     };
