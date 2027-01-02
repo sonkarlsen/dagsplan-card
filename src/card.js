@@ -575,10 +575,26 @@ export class DagsplanCard extends sheetMixin(LitElement) {
       <h2>${v === "lists" ? html`<b>${t("view_lists")}</b><span class="wk">${t("n_open", { n: this._openCount() })}</span>`
         : html`<b>${this._f.month(d)}</b><span class="wk">${d.getFullYear()}${cfg.show_week_numbers && v !== "month" ? ` · ${t("week")} ${D.isoWeek(d)}` : ""}</span>`}</h2>
       ${here ? "" : html`<button class="tod" aria-label=${t("go_today")} @click=${() => { this._haptic("light"); this._go(this._today); }}><span>${this._today.getDate()}</span></button>`}
+      ${this._arrows(v)}
       <button aria-label=${t("search")} @click=${this._openSearch}>${svg(I.mdiMagnify)}</button>
       <button class=${hidden ? "flag" : ""} aria-label=${t("filter")} @click=${() => (this._sheet = { type: "filter" })}>${svg(I.mdiTuneVariant)}</button>
       ${canAdd ? html`<button class="plus" aria-label=${t(v === "lists" ? "new_todo" : "new_event")} @click=${this._addAny}><i>${svg(I.mdiPlus)}</i></button>` : ""}
     </div>`;
+  }
+  /** Piler for å bla. På telefon sveiper du, så der tar de ikke plass fra måneden. */
+  _arrows(v) {
+    if (!["day", "week", "month"].includes(v) || (this._full < 600 && !matchMedia("(hover: hover) and (pointer: fine)").matches)) return "";
+    const n = v === "day" && this._days > 1 ? this._nDays(this._days) : this._t(`view_${v}`).toLowerCase();
+    return html`<span class="nav">${[[-1, "prev", I.mdiChevronLeft], [1, "next", I.mdiChevronRight]].map(([dir, k, icon]) => html`<button title=${this._t(k, { n })} aria-label=${this._t(k, { n })} ?disabled=${!this._target(v, dir)} @click=${() => { this._haptic("light"); this._go(this._target(v, dir)); }}>${svg(icon)}</button>`)}</span>`;
+  }
+  /** Dagen ett steg frem eller tilbake fører til, eller ingenting når visningen ikke går lenger. */
+  _target(v, dir) {
+    if (v === "month") {
+      const m = D.addMonths(this._sel, dir), n = D.monthsBetween(this._today, m);
+      return n < -MONTHS_BACK || n >= MONTHS - MONTHS_BACK ? null : n === 0 ? this._today : m;
+    }
+    const d = v === "week" ? D.addDays(this._weekBase, (this._weekIndex(this._sel) + dir) * 7) : D.addDays(this._sel, dir * this._days), i = this._weekIndex(d);
+    return i < 0 || i >= WEEKS ? null : v === "week" && i === WEEKS_BACK ? this._today : d;
   }
   /** Raden under fanene: hvem du ser på. Står lanene i kolonner, er kolonnene selv valget. */
   _under() {

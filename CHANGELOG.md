@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- Arrows in Day, Week and Month take you back and forward with a mouse, and on tablets. In Day they move by as many days as you have chosen to show.
+
 ## 1.3.1
 
 - New and edited tasks show at once, before Home Assistant has saved them. If saving fails, the task is removed again and the form comes back with everything you wrote.

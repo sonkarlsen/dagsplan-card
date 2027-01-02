@@ -1,7 +1,7 @@
 const nb = {
   everyone: "Alle", shared: "Øvrige", show_for: "Vis for", days_label: "Antall dager i Dag", n_days1: "1 dag", n_days: "{n} dager", who: "Hvem", who_none: "Uten navn følger oppgaven listen den ligger i.", me: "deg",
   view_agenda: "Agenda", view_day: "Dag", view_week: "Uke", view_month: "Måned", view_lists: "Lister",
-  filter: "Vis og skjul", search: "Søk", search_hint: "Søk i hendelser og oppgaver", no_hits: "Ingen treff", go_today: "Gå til i dag", n_open: "{n} igjen", calendars: "Kalendere", new_here: "Ny",
+  filter: "Vis og skjul", search: "Søk", search_hint: "Søk i hendelser og oppgaver", no_hits: "Ingen treff", go_today: "Gå til i dag", prev: "Forrige {n}", next: "Neste {n}", n_open: "{n} igjen", calendars: "Kalendere", new_here: "Ny",
   today: "I dag", tomorrow: "I morgen", yesterday: "i går", week: "Uke", calendar: "Kalender", lists: "Lister",
   nothing_today: "Ingenting i dag", nothing_day: "Ingen planer",
   all_day: "Hele dagen", day_of: "dag {a} av {b}", from: "fra {t}", until: "til {t}",
@@ -27,7 +27,7 @@ const nb = {
 const en = {
   everyone: "Everyone", shared: "Other", show_for: "Show for", days_label: "Days shown in Day", n_days1: "1 day", n_days: "{n} days", who: "Who", who_none: "Without a name, the task follows its list.", me: "you",
   view_agenda: "Agenda", view_day: "Day", view_week: "Week", view_month: "Month", view_lists: "Lists",
-  filter: "Show and hide", search: "Search", search_hint: "Search events and tasks", no_hits: "No matches", go_today: "Go to today", n_open: "{n} left", calendars: "Calendars", new_here: "New",
+  filter: "Show and hide", search: "Search", search_hint: "Search events and tasks", no_hits: "No matches", go_today: "Go to today", prev: "Previous {n}", next: "Next {n}", n_open: "{n} left", calendars: "Calendars", new_here: "New",
   today: "Today", tomorrow: "Tomorrow", yesterday: "yesterday", week: "Week", calendar: "Calendar", lists: "Lists",
   nothing_today: "Nothing today", nothing_day: "No plans",
   all_day: "All day", day_of: "day {a} of {b}", from: "from {t}", until: "until {t}",
