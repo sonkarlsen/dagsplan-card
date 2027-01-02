@@ -150,7 +150,7 @@ export const styles = css`
   .beside .row > button.grow { flex-wrap: wrap; row-gap: 0; align-content: center; } .beside .row > button > .grow { flex: 1 1 auto; } /* fristen under når den ikke får plass ved siden av */
   .row .t { line-height: 1.3; overflow-wrap: anywhere; text-wrap: pretty; }
   .row .n2 { font-size: var(--m); color: var(--mute); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-  .due { font-size: var(--s); color: var(--mute); white-space: nowrap; }
+  .due { font-size: var(--s); color: var(--mute); white-space: nowrap; } .due .i { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; margin-right: 4px; }
   .fold { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 48px; padding: 0 16px; font-size: var(--m); color: var(--mute); border-top: 1px solid color-mix(in srgb, var(--c) 18%, transparent); }
   .fold .i { transition: transform .2s; } .fold[aria-expanded="true"] .i { transform: rotate(180deg); }
   .clear { padding: 12px 16px; font-size: var(--m); color: var(--error-color); min-height: 44px; }

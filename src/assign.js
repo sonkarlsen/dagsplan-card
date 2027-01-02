@@ -1,3 +1,5 @@
+import { readRepeat, writeRepeat } from "./repeat.js";
+
 // Home Assistant har ikke noe felt for hvem en oppgave gjelder. Kortet skriver derfor @Navn
 // i notatet, eller i tittelen når listen ikke har notat. Det tåler at navnet skrives for hånd
 // i andre apper, og merket vises som et ansikt i stedet for tekst.
@@ -26,14 +28,14 @@ export function tagger(lanes) {
     people,
     /** Skiller merkene fra teksten. */
     parse(item) {
-      const s = read(item.summary), d = read(item.description);
-      return { ...item, raw: item, summary: s.text || item.summary, description: d.text, who: [...new Set([...s.who, ...d.who])] };
+      const r = readRepeat(item.description), s = read(item.summary), d = read(r.text);
+      return { ...item, raw: item, summary: s.text || item.summary, description: d.text, repeat: r.rule, who: [...new Set([...s.who, ...d.who])] };
     },
     read,
     /** Tittel og notat slik de skal lagres. */
-    write(title, note, who, hasNote) {
+    write(title, note, who, hasNote, repeat) {
       const tags = who.map(mark).filter(Boolean).join(" ");
-      return hasNote ? { title, note: [note, tags].filter(Boolean).join("\n") } : { title: [title, tags].filter(Boolean).join(" ") };
+      return hasNote ? { title, note: [note, tags, writeRepeat(repeat)].filter(Boolean).join("\n") } : { title: [title, tags].filter(Boolean).join(" ") };
     },
   };
 }
